@@ -1,0 +1,9 @@
+@import "tailwindcss";
+
+/* add any custom styles below */
+html, body, #__next {
+  height: 100%;
+}
+body {
+  @apply bg-slate-50 text-slate-800;
+}
