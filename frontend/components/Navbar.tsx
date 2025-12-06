@@ -40,6 +40,7 @@ export default function Navbar() {
                 <Link href="/dashboard" className={linkClass('/dashboard')}>Dashboard</Link>
                 <Link href="/tasks" className={linkClass('/tasks')}>Tasks</Link>
                 <Link href="/find" className={linkClass('/find')}>Find Users</Link>
+                <Link href="/profile" className={linkClass('/profile')}>Profile</Link>
               </div>
             </div>
           </div>
@@ -85,6 +86,7 @@ export default function Navbar() {
             <Link href="/dashboard" className={mobileLinkClass('/dashboard')}>Dashboard</Link>
             <Link href="/tasks" className={mobileLinkClass('/tasks')}>Tasks</Link>
             <Link href="/find" className={mobileLinkClass('/find')}>Find Users</Link>
+            <Link href="/profile" className={mobileLinkClass('/profile')}>Profile</Link>
           </div>
           <div className="border-t border-white/10 pt-4 pb-3">
             <div className="px-5">
