@@ -2,6 +2,7 @@ import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/commo
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateTodoDto } from './dto/create-todo.dto';
 import { UpdateTodoDto } from './dto/update-todo.dto';
+import { equals } from 'class-validator';
 
 type Filters = {
   search?: string;
@@ -47,7 +48,7 @@ export class TodosService {
       }
 
       if (filters.category) {
-        and.push({ category: { equals: filters.category, mode: 'insensitive' } });
+        and.push({ category: { equals: filters.category } });
       }
 
       if (filters.status && filters.status !== 'all') {
@@ -97,7 +98,7 @@ export class TodosService {
       }
 
       if (filters.category) {
-        and.push({ category: { equals: filters.category, mode: 'insensitive' } });
+        and.push({ category: { equals: filters.category } });
       }
 
       if (filters.status && filters.status !== 'all') {
