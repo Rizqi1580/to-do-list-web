@@ -316,7 +316,7 @@ export default function TasksPage() {
 
                   <div className="mt-4 flex gap-2">
                     <button onClick={() => showDetails(t.id)} className="flex-1 rounded bg-white/8 px-3 py-2 text-sm text-white hover:bg-white/12">Details</button>
-                    <button onClick={() => handleToggle(t.id, t.isDone)} className="flex-1 rounded bg-indigo-600 px-3 py-2 text-sm text-white hover:bg-indigo-500">{t.isDone ? "Reopen" : "Mark Done"}</button>
+                    <button onClick={() => handleToggle(t.id, t.isDone)} className="flex-1 rounded bg-indigo-600 px-3 py-2 text-sm text-white hover:bg-indigo-500">{t.isDone ? "Reopen" : "Complete"}</button>
                     <button onClick={() => openEdit(t)} className="flex-1 rounded bg-yellow-500 px-3 py-2 text-sm text-white hover:bg-yellow-400">Edit</button>
                     <button onClick={() => handleDelete(t.id)} className="flex-1 rounded bg-red-600 px-3 py-2 text-sm text-white hover:bg-red-500">Delete</button>
                   </div>

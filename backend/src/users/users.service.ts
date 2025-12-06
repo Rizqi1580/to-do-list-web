@@ -33,7 +33,17 @@ export class UsersService {
   }
 
   async findAll() {
-    return this.prisma.user.findMany({ orderBy: { createdAt: 'desc' } });
+    const users = await this.prisma.user.findMany({
+      orderBy: { createdAt: 'desc' },
+    });
+
+    // Format avatarUrl untuk semua users
+    return users.map((user) => ({
+      ...user,
+      avatarUrl: user.avatar
+        ? `http://localhost:3001/uploads/${user.avatar}`
+        : null,
+    }));
   }
 
   async findTodosByUserId(userId: number) {

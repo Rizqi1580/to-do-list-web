@@ -76,10 +76,31 @@ export default function FindPage() {
               <ul className="divide-y divide-gray-200">
                 {users.map((u) => (
                   <li key={u.id} className="py-3 flex items-center justify-between">
-                    <div>
-                      <p className="font-medium text-gray-900">{u.name || 'Unnamed User'}</p>
-                      <p className="text-sm text-gray-500">{u.email}</p>
+                    <div className="flex items-center gap-3">
+                      {/* Avatar */}
+                      <div className="w-12 h-12 rounded-full overflow-hidden border-2 border-gray-200 bg-gray-100 flex items-center justify-center flex-shrink-0">
+                        {u.avatarUrl ? (
+                          <img
+                            src={u.avatarUrl}
+                            alt={u.name || 'User'}
+                            className="w-full h-full object-cover"
+                            onError={(e) => {
+                              e.currentTarget.style.display = 'none';
+                              e.currentTarget.parentElement!.innerHTML = '<span class="text-2xl text-gray-400">👤</span>';
+                            }}
+                          />
+                        ) : (
+                          <span className="text-2xl text-gray-400">👤</span>
+                        )}
+                      </div>
+
+                      {/* User Info */}
+                      <div>
+                        <p className="font-medium text-gray-900">{u.name || 'Unnamed User'}</p>
+                        <p className="text-sm text-gray-500">{u.email}</p>
+                      </div>
                     </div>
+
                     <button
                       onClick={() => handleSelectUser(u.id)}
                       className="rounded-md bg-indigo-600 px-3 py-1 text-sm text-white hover:bg-indigo-500"
