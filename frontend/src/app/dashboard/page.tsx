@@ -1,7 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import Link from 'next/link';
 import { useAuth } from '../../../context/AuthContext';
 import { todoApi, Todo } from '../../../lib/api';
 import TodoForm from '../../../components/TodoForm';
@@ -9,26 +8,38 @@ import TodoList from '../../../components/TodoList';
 
 export default function DashboardPage() {
   const router = useRouter();
-  const { user, logout, token } = useAuth();
+  const { user, logout, token, isLoading } = useAuth();
   const [todos, setTodos] = useState<Todo[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<'all' | 'active' | 'completed'>('all');
+
+  // pagination
+  const [page, setPage] = useState(1);
+  const [limit] = useState(10);
+  const [total, setTotal] = useState(0);
+
+  // detail modal
+  const [selectedTodo, setSelectedTodo] = useState<Todo | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+
+  // MOBILE MENU state + logout handler
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
-    if (!token) {
+    if (!token && !isLoading) {
       router.push('/login');
       return;
     }
-    loadTodos();
+    if (token) loadTodos(page);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token]);
+  }, [token, page, isLoading]);
 
-  async function loadTodos() {
+  async function loadTodos(p = 1) {
     setLoading(true);
     try {
-      const res = await todoApi.getAll();
-      setTodos(res);
+      const res = await todoApi.getAll(p, limit); // returns { data, meta }
+      setTodos(res.data);
+      setTotal(res.meta.total);
     } catch (err) {
       console.error(err);
     } finally {
@@ -36,10 +47,11 @@ export default function DashboardPage() {
     }
   }
 
-  async function handleCreate(data: { title: string; description?: string }) {
+  async function handleCreate(data: { title: string; description?: string; priority?: any; dueDate?: string; category?: string }) {
     try {
       await todoApi.create(data);
-      await loadTodos();
+      // reload current page
+      loadTodos(page);
     } catch (err) {
       console.error(err);
     }
@@ -58,15 +70,23 @@ export default function DashboardPage() {
     if (!confirm('Hapus todo ini?')) return;
     try {
       await todoApi.remove(id);
-      setTodos((t) => t.filter((x) => x.id !== id));
+      // reload page (if last item on page removed, you might want to adjust page)
+      loadTodos(page);
     } catch (err) {
       console.error(err);
     }
   }
 
-  async function handleLogout() {
-    logout();
-    router.push('/login');
+  async function showDetails(id: number) {
+    setDetailLoading(true);
+    try {
+      const res = await todoApi.getOne(id);
+      setSelectedTodo(res);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setDetailLoading(false);
+    }
   }
 
   const filtered = todos.filter((t) =>
@@ -74,10 +94,17 @@ export default function DashboardPage() {
   );
 
   const stats = {
-    total: todos.length,
+    total,
     active: todos.filter((t) => !t.isDone).length,
     completed: todos.filter((t) => t.isDone).length,
   };
+
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+
+  function handleLogout() {
+    logout();
+    router.push('/login');
+  }
 
   return (
     <div className="min-h-full bg-gray-100">
@@ -318,9 +345,46 @@ export default function DashboardPage() {
                 <p className="mt-4 text-gray-500">No todos found</p>
               </div>
             ) : (
-              <TodoList todos={filtered} onToggle={handleToggle} onDelete={handleDelete} />
+              <TodoList todos={filtered} onToggle={handleToggle} onDelete={handleDelete} onSelect={showDetails} />
             )}
           </div>
+
+          {/* Pagination controls */}
+          <div className="mt-4 flex items-center justify-between">
+            <div className="text-sm text-gray-600">
+              Showing page {page} of {totalPages} — {total} items
+            </div>
+            <div className="flex gap-2">
+              <button disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className="px-3 py-1 rounded bg-white border disabled:opacity-50">
+                Prev
+              </button>
+              <button disabled={page >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))} className="px-3 py-1 rounded bg-white border disabled:opacity-50">
+                Next
+              </button>
+            </div>
+          </div>
+
+          {/* Detail modal */}
+          {selectedTodo && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+              <div className="max-w-2xl w-full bg-white rounded shadow p-6">
+                <div className="flex justify-between items-start">
+                  <h3 className="text-xl font-semibold">{selectedTodo.title}</h3>
+                  <button onClick={() => setSelectedTodo(null)} className="text-gray-500">Close</button>
+                </div>
+                <div className="mt-4 text-sm text-gray-700">
+                  <p>{selectedTodo.description}</p>
+                  <p className="mt-2">Priority: {selectedTodo.priority}</p>
+                  {selectedTodo.category && <p>Category: {selectedTodo.category}</p>}
+                  {selectedTodo.dueDate && <p>Due: {new Date(selectedTodo.dueDate).toLocaleString()}</p>}
+                  <p className="mt-4 text-xs text-gray-400">Created: {new Date(selectedTodo.createdAt).toLocaleString()}</p>
+                </div>
+                <div className="mt-4 flex gap-2 justify-end">
+                  <button onClick={() => setSelectedTodo(null)} className="px-3 py-1 rounded bg-gray-100">Close</button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </main>
     </div>

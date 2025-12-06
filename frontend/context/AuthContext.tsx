@@ -32,10 +32,12 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isHydrated, setIsHydrated] = useState(false);
 
+  // Load token from localStorage on mount (client-side only)
   useEffect(() => {
     try {
-      const t = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
+      const t = localStorage.getItem('auth_token');
       if (t) {
         const u = decodeToken(t);
         if (u) {
@@ -47,24 +49,26 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
       }
     } finally {
       setIsLoading(false);
+      setIsHydrated(true);
     }
   }, []);
 
   async function login(t: string) {
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('auth_token', t);
-    }
+    localStorage.setItem('auth_token', t);
     const u = decodeToken(t);
     setUser(u);
     setToken(t);
   }
 
   function logout() {
-    if (typeof window !== 'undefined') {
-      localStorage.removeItem('auth_token');
-    }
+    localStorage.removeItem('auth_token');
     setUser(null);
     setToken(null);
+  }
+
+  // Don't render children until hydration is complete
+  if (!isHydrated) {
+    return null; // atau return loading spinner
   }
 
   return (

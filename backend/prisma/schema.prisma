@@ -15,6 +15,12 @@ enum Role {
   ADMIN
 }
 
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
 model User {
   id        Int     @id @default(autoincrement())
   email     String  @unique
@@ -29,6 +35,9 @@ model Todo {
   title       String
   description String?
   isDone      Boolean  @default(false)
+  priority    Priority @default(LOW)
+  dueDate     DateTime?
+  category    String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   userId      Int

@@ -7,20 +7,42 @@ import { UpdateTodoDto } from './dto/update-todo.dto';
 export class TodosService {
   constructor(private prisma: PrismaService) {}
 
-  // Accepts object containing title, description, userId
-  create(data: { title: string; description?: string; userId: number }) {
+  create(data: CreateTodoDto & { userId: number }) {
     const { userId, ...rest } = data;
     return this.prisma.todo.create({ data: { ...rest, userId } });
   }
 
-  // Admin: find all
-  findAll() {
-    return this.prisma.todo.findMany({ orderBy: { createdAt: 'desc' } });
+  // Admin: find all with pagination
+  async findAll(opts?: { page?: number; limit?: number }) {
+    const page = opts?.page && opts.page > 0 ? opts.page : 1;
+    const limit = opts?.limit && opts.limit > 0 ? opts.limit : 10;
+    const skip = (page - 1) * limit;
+
+    const [data, total] = await Promise.all([
+      this.prisma.todo.findMany({ skip, take: limit, orderBy: { createdAt: 'desc' } }),
+      this.prisma.todo.count(),
+    ]);
+
+    return { data, meta: { total, page, limit } };
   }
 
-  // For regular user: find by user
-  findAllByUser(userId: number) {
-    return this.prisma.todo.findMany({ where: { userId }, orderBy: { createdAt: 'desc' } });
+  // For regular user: find by user with pagination
+  async findAllByUser(userId: number, opts?: { page?: number; limit?: number }) {
+    const page = opts?.page && opts.page > 0 ? opts.page : 1;
+    const limit = opts?.limit && opts.limit > 0 ? opts.limit : 10;
+    const skip = (page - 1) * limit;
+
+    const [data, total] = await Promise.all([
+      this.prisma.todo.findMany({
+        where: { userId },
+        skip,
+        take: limit,
+        orderBy: { createdAt: 'desc' },
+      }),
+      this.prisma.todo.count({ where: { userId } }),
+    ]);
+
+    return { data, meta: { total, page, limit } };
   }
 
   async findOne(id: number) {

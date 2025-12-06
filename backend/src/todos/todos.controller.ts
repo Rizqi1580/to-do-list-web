@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Param, Put, Delete, ParseIntPipe, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Put, Delete, ParseIntPipe, UseGuards, Query } from '@nestjs/common';
 import { TodosService } from './todos.service';
 import { CreateTodoDto } from './dto/create-todo.dto';
 import { UpdateTodoDto } from './dto/update-todo.dto';
@@ -17,10 +17,16 @@ export class TodosController {
   }
 
   @Get()
-  findAll(@User() user: any) {
-    // return only todos for the logged-in user (unless admin)
-    if (user.role === 'ADMIN') return this.todosService.findAll();
-    return this.todosService.findAllByUser(user.id);
+  async findAll(
+    @User() user: any,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    const p = page ? parseInt(page, 10) : 1;
+    const l = limit ? parseInt(limit, 10) : 10;
+
+    if (user.role === 'ADMIN') return this.todosService.findAll({ page: p, limit: l });
+    return this.todosService.findAllByUser(user.id, { page: p, limit: l });
   }
 
   @Get(':id')
