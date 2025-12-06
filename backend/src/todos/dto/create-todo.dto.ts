@@ -1,11 +1,32 @@
+import { IsString, IsOptional, IsEnum, IsDateString } from 'class-validator';
+
+export enum Priority {
+  LOW = 'LOW',
+  MEDIUM = 'MEDIUM',
+  HIGH = 'HIGH',
+}
+
 export class CreateTodoDto {
+  @IsString()
   title: string;
 
+  @IsOptional()
+  @IsString()
   description?: string;
 
-  priority?: 'LOW' | 'MEDIUM' | 'HIGH';
+  @IsOptional()
+  @IsEnum(Priority)
+  priority?: Priority;
 
+  @IsOptional()
+  @IsDateString()
   dueDate?: string;
 
+  @IsOptional()
+  @IsString()
   category?: string;
+
+  @IsOptional()
+  @IsString()
+  attachments?: string | null;
 }

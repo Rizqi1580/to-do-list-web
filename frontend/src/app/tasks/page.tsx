@@ -24,6 +24,10 @@ export default function TasksPage() {
   const [categories, setCategories] = useState<string[]>([]);
   const [newCategory, setNewCategory] = useState("");
 
+  const [upcoming, setUpcoming] = useState<Todo[]>([]);
+  const [selectedTodo, setSelectedTodo] = useState<Todo | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+
   useEffect(() => {
     setCategories(getCategories());
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -73,13 +77,56 @@ export default function TasksPage() {
   }
 
   async function showDetails(id: number) {
+    setDetailLoading(true);
     try {
-      const t = await todoApi.getOne(id);
-      alert(`Title: ${t.title}\nPriority: ${t.priority}\nDue: ${t.dueDate ?? "—"}\n\n${t.description ?? ""}`);
+      const res = await todoApi.getOne(id);
+      setSelectedTodo(res);
     } catch (err) {
       console.error(err);
+    } finally {
+      setDetailLoading(false);
     }
   }
+
+  async function handleDeleteAttachment(todoId: number, fileUrl: string) {
+    if (!confirm('Delete this file?')) return;
+    try {
+      await todoApi.deleteAttachment(todoId, fileUrl);
+      const updated = await todoApi.getOne(todoId);
+      setSelectedTodo(updated);
+      loadTodos(page);
+      loadUpcoming();
+    } catch (err) {
+      console.error(err);
+      alert('Failed to delete attachment');
+    }
+  }
+
+  function getFileIcon(url: string) {
+    const ext = url.split('.').pop()?.toLowerCase();
+    if (['jpg', 'jpeg', 'png', 'gif', 'svg', 'webp', 'bmp'].includes(ext || '')) {
+      return '🖼️';
+    }
+    if (ext === 'pdf') return '📄';
+    if (['doc', 'docx'].includes(ext || '')) return '📝';
+    if (['xls', 'xlsx'].includes(ext || '')) return '📊';
+    if (ext === 'txt') return '📃';
+    return '📎';
+  }
+
+  function getFileName(url: string) {
+    return decodeURIComponent(url.split('/').pop() || 'file');
+  }
+
+  const filteredUpcoming = upcoming.filter((t) =>
+    filter === 'all' ? true : filter === 'active' ? !t.isDone : t.isDone
+  );
+
+  const stats = {
+    total,
+    active: todos.filter((t) => !t.isDone).length,
+    completed: todos.filter((t) => t.isDone).length,
+  };
 
   async function handleToggle(id: number, isDone: boolean) {
     try {
@@ -384,6 +431,96 @@ export default function TasksPage() {
                 <button onClick={closeEdit} className="px-4 py-2 bg-gray-100 rounded">Cancel</button>
                 <button onClick={submitEdit} disabled={editLoading} className="px-4 py-2 bg-indigo-600 text-white rounded">{editLoading ? "Saving..." : "Save"}</button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Detail Modal */}
+      {selectedTodo && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="max-w-3xl w-full bg-white rounded-lg shadow-xl max-h-[90vh] overflow-hidden flex flex-col">
+            <div className="sticky top-0 bg-white border-b px-6 py-4 flex justify-between items-start">
+              <h3 className="text-xl font-semibold text-gray-900">{selectedTodo.title}</h3>
+              <button onClick={() => setSelectedTodo(null)} className="text-gray-400 hover:text-gray-600 transition">
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            <div className="px-6 py-4 overflow-y-auto flex-1">
+              <div className="space-y-4">
+                {selectedTodo.description && (
+                  <div>
+                    <h4 className="text-sm font-semibold text-gray-700 mb-1">Description</h4>
+                    <p className="text-sm text-gray-600">{selectedTodo.description}</p>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 gap-4 text-sm">
+                  <div>
+                    <span className="font-semibold text-gray-700">Priority:</span>{' '}
+                    <span className="text-gray-600">{selectedTodo.priority}</span>
+                  </div>
+                  <div>
+                    <span className="font-semibold text-gray-700">Status:</span>{' '}
+                    <span className={selectedTodo.isDone ? 'text-green-600' : 'text-yellow-600'}>
+                      {selectedTodo.isDone ? 'Completed' : 'Active'}
+                    </span>
+                  </div>
+                  {selectedTodo.category && (
+                    <div>
+                      <span className="font-semibold text-gray-700">Category:</span>{' '}
+                      <span className="text-gray-600">{selectedTodo.category}</span>
+                    </div>
+                  )}
+                  {selectedTodo.dueDate && (
+                    <div>
+                      <span className="font-semibold text-gray-700">Due:</span>{' '}
+                      <span className="text-gray-600">{new Date(selectedTodo.dueDate).toLocaleString()}</span>
+                    </div>
+                  )}
+                </div>
+
+                {selectedTodo.attachments && selectedTodo.attachments.length > 0 && (
+                  <div className="border-t pt-4">
+                    <h4 className="text-sm font-semibold text-gray-700 mb-3">
+                      📎 Attachments ({selectedTodo.attachments.length})
+                    </h4>
+                    <div className="space-y-2">
+                      {selectedTodo.attachments.map((fileUrl, index) => (
+                        <div key={index} className="flex items-center justify-between bg-gray-50 px-4 py-3 rounded-lg border hover:border-indigo-300 transition">
+                          <div className="flex items-center gap-3 flex-1 min-w-0">
+                            <span className="text-2xl flex-shrink-0">{getFileIcon(fileUrl)}</span>
+                            <span className="text-sm text-gray-700 truncate font-medium">{getFileName(fileUrl)}</span>
+                          </div>
+                          <div className="flex items-center gap-2 flex-shrink-0 ml-4">
+                            <a href={fileUrl} target="_blank" rel="noopener noreferrer" className="px-3 py-1.5 text-xs font-medium bg-indigo-600 text-white rounded hover:bg-indigo-700 transition">
+                              View
+                            </a>
+                            <a href={fileUrl} download className="px-3 py-1.5 text-xs font-medium bg-green-600 text-white rounded hover:bg-green-700 transition">
+                              Download
+                            </a>
+                            <button onClick={() => handleDeleteAttachment(selectedTodo.id, fileUrl)} className="px-3 py-1.5 text-xs font-medium bg-red-600 text-white rounded hover:bg-red-700 transition">
+                              Delete
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="text-xs text-gray-400 border-t pt-4">
+                  Created: {new Date(selectedTodo.createdAt).toLocaleString()}
+                </div>
+              </div>
+            </div>
+
+            <div className="sticky bottom-0 bg-white border-t px-6 py-4 flex gap-2 justify-end">
+              <button onClick={() => setSelectedTodo(null)} className="px-4 py-2 rounded bg-gray-100 hover:bg-gray-200 transition font-medium text-sm">
+                Close
+              </button>
             </div>
           </div>
         </div>

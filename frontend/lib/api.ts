@@ -6,7 +6,6 @@ const api = axios.create({
   baseURL: API_BASE,
 });
 
-// attach token automatically
 api.interceptors.request.use((config) => {
   if (typeof window !== 'undefined') {
     const token = localStorage.getItem('auth_token');
@@ -39,14 +38,12 @@ export interface Todo {
   priority: Priority;
   dueDate?: string | null;
   category?: string | null;
+  attachments?: string[]; // ← Array of URLs
   createdAt: string;
   updatedAt: string;
   userId: number;
 }
 
-// =============================
-// AUTH
-// =============================
 export const authApi = {
   register: (payload: { email: string; password: string }) =>
     api.post('/auth/register', payload).then((r) => r.data),
@@ -55,9 +52,6 @@ export const authApi = {
     api.post('/auth/login', payload).then((r) => r.data),
 };
 
-// =============================
-// HELPERS
-// =============================
 function buildParams(page: number, limit: number, filters?: Record<string, any>) {
   const params: Record<string, any> = { page, limit };
 
@@ -86,11 +80,33 @@ function buildParams(page: number, limit: number, filters?: Record<string, any>)
   return params;
 }
 
-// =============================
-// TODO API
-// =============================
 export const todoApi = {
-  create: (payload) => api.post('/todos', payload).then((r) => r.data),
+  create: (payload: {
+    title: string;
+    description?: string;
+    priority?: Priority;
+    dueDate?: string;
+    category?: string;
+    files?: File[];
+  }) => {
+    const formData = new FormData();
+    formData.append('title', payload.title);
+    if (payload.description) formData.append('description', payload.description);
+    if (payload.priority) formData.append('priority', payload.priority);
+    if (payload.dueDate) formData.append('dueDate', payload.dueDate);
+    if (payload.category) formData.append('category', payload.category);
+
+    // Append files
+    if (payload.files) {
+      payload.files.forEach((file) => {
+        formData.append('files', file);
+      });
+    }
+
+    return api.post('/todos', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }).then((r) => r.data);
+  },
 
   getAll: (page = 1, limit = 10, filters?: Record<string, any>) =>
     api
@@ -99,34 +115,31 @@ export const todoApi = {
 
   getOne: (id: number) => api.get(`/todos/${id}`).then((r) => r.data),
 
-  update: (id: number, payload) => api.put(`/todos/${id}`, payload).then((r) => r.data),
+  update: (id: number, payload: any) => api.put(`/todos/${id}`, payload).then((r) => r.data),
 
   remove: (id: number) => api.delete(`/todos/${id}`).then((r) => r.data),
+
+  deleteAttachment: (todoId: number, filename: string) => {
+    const name = filename.split('/').pop(); // Get filename from URL
+    return api.delete(`/todos/${todoId}/attachment/${name}`).then((r) => r.data);
+  },
 };
 
-// =============================
-// USER PROFILE API (NEW)
-// =============================
 export const userApi = {
-  getProfile: () =>
-    api.get('/users/me').then((r) => r.data),
+  getProfile: () => api.get('/users/me').then((r) => r.data),
 
   updateName: (name: string) =>
     api.patch('/users/me', { name }).then((r) => r.data),
 
   changePassword: (oldPassword: string, newPassword: string) =>
-    api
-      .patch('/users/me/password', { oldPassword, newPassword })
-      .then((r) => r.data),
+    api.patch('/users/me/password', { oldPassword, newPassword }).then((r) => r.data),
 
   uploadAvatar: (file: File) => {
     const form = new FormData();
     form.append('avatar', file);
-
     return api.post('/users/me/avatar', form, {
       headers: { 'Content-Type': 'multipart/form-data' },
-    })
-    .then((r) => r.data);
+    }).then((r) => r.data);
   },
 };
 

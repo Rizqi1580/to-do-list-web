@@ -1,28 +1,41 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateTodoDto } from './dto/create-todo.dto';
 import { UpdateTodoDto } from './dto/update-todo.dto';
-import { equals } from 'class-validator';
 
 type Filters = {
   search?: string;
   priority?: 'LOW' | 'MEDIUM' | 'HIGH';
   category?: string;
   status?: 'all' | 'active' | 'completed';
-  dueBefore?: string; // ISO string
-  dueAfter?: string;  // ISO string
+  dueBefore?: string;
+  dueAfter?: string;
 };
 
 @Injectable()
 export class TodosService {
   constructor(private prisma: PrismaService) {}
 
+  private formatAttachments(todo: any) {
+    return {
+      ...todo,
+      attachments: todo.attachments
+        ? JSON.parse(todo.attachments).map(
+            (file: string) => `http://localhost:3001/uploads/todos/${file}`,
+          )
+        : [],
+    };
+  }
+
   create(data: CreateTodoDto & { userId: number }) {
     const { userId, ...rest } = data;
     return this.prisma.todo.create({ data: { ...rest, userId } });
   }
 
-  // Admin: find all with pagination
   async findAll(opts?: { page?: number; limit?: number; filters?: Filters }) {
     const page = opts?.page && opts.page > 0 ? opts.page : 1;
     const limit = opts?.limit && opts.limit > 0 ? opts.limit : 10;
@@ -71,10 +84,11 @@ export class TodosService {
       this.prisma.todo.count({ where }),
     ]);
 
-    return { data, meta: { total, page, limit } };
+    const formattedData = data.map((todo) => this.formatAttachments(todo));
+
+    return { data: formattedData, meta: { total, page, limit } };
   }
 
-  // For regular user: find by user with pagination
   async findAllByUser(userId: number, opts?: { page?: number; limit?: number; filters?: Filters }) {
     const page = opts?.page && opts.page > 0 ? opts.page : 1;
     const limit = opts?.limit && opts.limit > 0 ? opts.limit : 10;
@@ -121,19 +135,21 @@ export class TodosService {
       this.prisma.todo.count({ where }),
     ]);
 
-    return { data, meta: { total, page, limit } };
+    const formattedData = data.map((todo) => this.formatAttachments(todo));
+
+    return { data: formattedData, meta: { total, page, limit } };
   }
 
   async findOne(id: number) {
     const todo = await this.prisma.todo.findUnique({ where: { id } });
     if (!todo) throw new NotFoundException('Todo not found');
-    return todo;
+    return this.formatAttachments(todo);
   }
 
   async findOneForUser(id: number, user: any) {
     const todo = await this.prisma.todo.findUnique({ where: { id } });
     if (!todo) throw new NotFoundException();
-    return todo;
+    return this.formatAttachments(todo);
   }
 
   async update(id: number, dto: UpdateTodoDto) {
@@ -145,7 +161,7 @@ export class TodosService {
     const todo = await this.prisma.todo.findUnique({ where: { id } });
     if (!todo) throw new NotFoundException();
     if (todo.userId !== user.id && user.role !== 'ADMIN') {
-      throw new ForbiddenException('You cannot edit another user’s todo');
+      throw new ForbiddenException("You cannot edit another user's todo");
     }
     return this.prisma.todo.update({ where: { id }, data: dto });
   }
@@ -159,7 +175,7 @@ export class TodosService {
     const todo = await this.prisma.todo.findUnique({ where: { id } });
     if (!todo) throw new NotFoundException();
     if (todo.userId !== user.id && user.role !== 'ADMIN') {
-      throw new ForbiddenException('You cannot delete another user’s todo');
+      throw new ForbiddenException("You cannot delete another user's todo");
     }
     return this.prisma.todo.delete({ where: { id } });
   }

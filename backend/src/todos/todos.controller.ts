@@ -1,9 +1,24 @@
-import { Controller, Get, Post, Body, Param, Put, Delete, ParseIntPipe, UseGuards, Query } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Param,
+  Put,
+  Delete,
+  ParseIntPipe,
+  UseGuards,
+  Query,
+  UseInterceptors,
+  UploadedFiles,
+  BadRequestException,
+} from '@nestjs/common';
 import { TodosService } from './todos.service';
 import { CreateTodoDto } from './dto/create-todo.dto';
 import { UpdateTodoDto } from './dto/update-todo.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { User } from '../auth/user.decorator';
+import { FilesInterceptor } from '@nestjs/platform-express';
 
 @UseGuards(JwtAuthGuard)
 @Controller('todos')
@@ -11,9 +26,36 @@ export class TodosController {
   constructor(private readonly todosService: TodosService) {}
 
   @Post()
-  create(@Body() createTodoDto: CreateTodoDto, @User() user: any) {
-    // create belongs to logged-in user
-    return this.todosService.create({ ...createTodoDto, userId: user.id });
+  @UseInterceptors(FilesInterceptor('files', 5))
+  async create(
+    @Body() createTodoDto: CreateTodoDto,
+    @User() user: any,
+    @UploadedFiles() files: Express.Multer.File[],
+  ) {
+    const fs = require('fs');
+    const path = 'uploads/todos';
+
+    if (!fs.existsSync(path)) {
+      fs.mkdirSync(path, { recursive: true });
+    }
+
+    const uploadedFiles: string[] = [];
+    if (files && files.length > 0) {
+      for (const file of files) {
+        const filename = `todo_${user.id}_${Date.now()}_${file.originalname}`;
+        const filepath = `${path}/${filename}`;
+        fs.writeFileSync(filepath, file.buffer);
+        uploadedFiles.push(filename);
+      }
+    }
+
+    const data: CreateTodoDto & { userId: number } = {
+      ...createTodoDto,
+      userId: user.id,
+      attachments: uploadedFiles.length > 0 ? JSON.stringify(uploadedFiles) : null,
+    };
+
+    return this.todosService.create(data);
   }
 
   @Get()
@@ -42,16 +84,71 @@ export class TodosController {
   }
 
   @Put(':id')
-  update(
+  @UseInterceptors(FilesInterceptor('files', 5))
+  async update(
     @Param('id', ParseIntPipe) id: number,
     @Body() updateTodoDto: UpdateTodoDto,
     @User() user: any,
+    @UploadedFiles() files: Express.Multer.File[],
   ) {
-    return this.todosService.updateForUser(id, updateTodoDto, user);
+    const fs = require('fs');
+    const path = 'uploads/todos';
+
+    const uploadedFiles: string[] = [];
+    if (files && files.length > 0) {
+      if (!fs.existsSync(path)) {
+        fs.mkdirSync(path, { recursive: true });
+      }
+
+      for (const file of files) {
+        const filename = `todo_${user.id}_${Date.now()}_${file.originalname}`;
+        const filepath = `${path}/${filename}`;
+        fs.writeFileSync(filepath, file.buffer);
+        uploadedFiles.push(filename);
+      }
+    }
+
+    const data: UpdateTodoDto = { ...updateTodoDto };
+
+    if (uploadedFiles.length > 0) {
+      const todo = await this.todosService.findOneForUser(id, user);
+      const existing = todo.attachments ? JSON.parse(todo.attachments as any) : [];
+      data.attachments = JSON.stringify([...existing, ...uploadedFiles]);
+    }
+
+    return this.todosService.updateForUser(id, data, user);
   }
 
   @Delete(':id')
   remove(@Param('id', ParseIntPipe) id: number, @User() user: any) {
     return this.todosService.removeForUser(id, user);
+  }
+
+  @Delete(':id/attachment/:filename')
+  async deleteAttachment(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('filename') filename: string,
+    @User() user: any,
+  ) {
+    const fs = require('fs');
+    const todo = await this.todosService.findOneForUser(id, user);
+
+    if (!todo.attachments) {
+      throw new BadRequestException('No attachments found');
+    }
+
+    const attachments = JSON.parse(todo.attachments as any);
+    const newAttachments = attachments.filter((f: string) => f !== filename);
+
+    const filepath = `uploads/todos/${filename}`;
+    if (fs.existsSync(filepath)) {
+      fs.unlinkSync(filepath);
+    }
+
+    const updateData: UpdateTodoDto = {
+      attachments: newAttachments.length > 0 ? JSON.stringify(newAttachments) : null,
+    };
+
+    return this.todosService.updateForUser(id, updateData, user);
   }
 }
