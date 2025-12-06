@@ -22,7 +22,14 @@ export class UsersService {
   }
 
   async findById(id: number) {
-    return this.prisma.user.findUnique({ where: { id } });
+    const user = await this.prisma.user.findUnique({ where: { id } });
+
+    return {
+      ...user,
+      avatarUrl: user?.avatar
+        ? `http://localhost:3001/uploads/${user.avatar}`
+        : null,
+    };
   }
 
   async findAll() {
@@ -59,10 +66,9 @@ export class UsersService {
   }
 
   async updateAvatar(id: number, filename: string) {
-    const url = `http://localhost:3001/uploads/${filename}`;
     return this.prisma.user.update({
       where: { id },
-      data: { avatar: url },
+      data: { avatar: filename },
     });
   }
 }

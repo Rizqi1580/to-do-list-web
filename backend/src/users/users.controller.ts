@@ -73,6 +73,7 @@ export class UsersController {
 
     fs.writeFileSync(filepath, file.buffer);
 
-    return this.usersService.updateAvatar(req.user.id, filename);
+    await this.usersService.updateAvatar(req.user.id, filename);
+    return this.usersService.findById(req.user.id);
   }
 }

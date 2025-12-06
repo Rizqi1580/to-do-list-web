@@ -39,14 +39,12 @@ export default function ProfilePage() {
     setNewPass("");
   }
 
-  // FIXED → upload avatar
   async function handleUploadAvatar() {
     if (!avatarFile) return alert("Please select a file first!");
 
     await userApi.uploadAvatar(avatarFile);
     alert("Avatar updated!");
 
-    // reload profile
     const updated = await userApi.getProfile();
     setProfile(updated);
   }
@@ -67,7 +65,7 @@ export default function ProfilePage() {
 
           <div className="flex items-center gap-5">
             <img
-              src={profile.avatar || "/default-avatar.png"}
+              src={profile.avatarUrl || "/default-avatar.png"}
               className="w-24 h-24 rounded-full object-cover border shadow-sm"
             />
 
