@@ -131,8 +131,8 @@ export class TodosService {
   }
 
   async findOneForUser(id: number, user: any) {
-    const todo = await this.findOne(id);
-    if (user.role !== 'ADMIN' && todo.userId !== user.id) throw new ForbiddenException('Access denied');
+    const todo = await this.prisma.todo.findUnique({ where: { id } });
+    if (!todo) throw new NotFoundException();
     return todo;
   }
 
@@ -142,8 +142,11 @@ export class TodosService {
   }
 
   async updateForUser(id: number, dto: UpdateTodoDto, user: any) {
-    const todo = await this.findOne(id);
-    if (user.role !== 'ADMIN' && todo.userId !== user.id) throw new ForbiddenException('Access denied');
+    const todo = await this.prisma.todo.findUnique({ where: { id } });
+    if (!todo) throw new NotFoundException();
+    if (todo.userId !== user.id && user.role !== 'ADMIN') {
+      throw new ForbiddenException('You cannot edit another user’s todo');
+    }
     return this.prisma.todo.update({ where: { id }, data: dto });
   }
 
@@ -153,8 +156,11 @@ export class TodosService {
   }
 
   async removeForUser(id: number, user: any) {
-    const todo = await this.findOne(id);
-    if (user.role !== 'ADMIN' && todo.userId !== user.id) throw new ForbiddenException('Access denied');
+    const todo = await this.prisma.todo.findUnique({ where: { id } });
+    if (!todo) throw new NotFoundException();
+    if (todo.userId !== user.id && user.role !== 'ADMIN') {
+      throw new ForbiddenException('You cannot delete another user’s todo');
+    }
     return this.prisma.todo.delete({ where: { id } });
   }
 }

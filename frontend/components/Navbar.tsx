@@ -39,6 +39,7 @@ export default function Navbar() {
               <div className="ml-10 flex items-baseline space-x-4">
                 <Link href="/dashboard" className={linkClass('/dashboard')}>Dashboard</Link>
                 <Link href="/tasks" className={linkClass('/tasks')}>Tasks</Link>
+                <Link href="/find" className={linkClass('/find')}>Find Users</Link>
               </div>
             </div>
           </div>
@@ -83,6 +84,7 @@ export default function Navbar() {
           <div className="space-y-1 px-2 pt-2 pb-3 sm:px-3">
             <Link href="/dashboard" className={mobileLinkClass('/dashboard')}>Dashboard</Link>
             <Link href="/tasks" className={mobileLinkClass('/tasks')}>Tasks</Link>
+            <Link href="/find" className={mobileLinkClass('/find')}>Find Users</Link>
           </div>
           <div className="border-t border-white/10 pt-4 pb-3">
             <div className="px-5">

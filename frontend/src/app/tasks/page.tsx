@@ -196,135 +196,145 @@ export default function TasksPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <Navbar />
-      <div className="max-w-7xl mx-auto p-6">
-        <h1 className="text-2xl font-semibold mb-4">Tasks</h1>
 
-        {/* Filters + Category manager */}
-        <div className="bg-white p-4 rounded shadow mb-6">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div>
-              <label className="block text-sm font-medium text-gray-700">Search</label>
-              <input value={search} onChange={(e) => setSearch(e.target.value)} className="mt-1 block w-full rounded-md border px-3 py-2" placeholder="Search by title or description" />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700">Priority</label>
-              <select value={priority} onChange={(e) => setPriority(e.target.value)} className="mt-1 block w-full rounded-md border px-3 py-2">
-                <option value="">All</option>
-                <option value="LOW">Low</option>
-                <option value="MEDIUM">Medium</option>
-                <option value="HIGH">High</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700">Category</label>
-              <select value={category} onChange={(e) => setCategory(e.target.value)} className="mt-1 block w-full rounded-md border px-3 py-2">
-                <option value="">All</option>
-                {categories.map((c) => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700">Status</label>
-              <select value={status} onChange={(e) => setStatus(e.target.value as any)} className="mt-1 block w-full rounded-md border px-3 py-2">
-                <option value="all">All</option>
-                <option value="active">Active</option>
-                <option value="completed">Completed</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700">Due After</label>
-              <input type="date" value={dueAfter} onChange={(e) => setDueAfter(e.target.value)} className="mt-1 block w-full rounded-md border px-3 py-2" />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700">Due Before</label>
-              <input type="date" value={dueBefore} onChange={(e) => setDueBefore(e.target.value)} className="mt-1 block w-full rounded-md border px-3 py-2" />
-            </div>
-          </div>
-
-          <div className="mt-4 flex gap-2">
-            <button onClick={applyFilters} className="px-4 py-2 bg-indigo-600 text-white rounded">Apply</button>
-            <button onClick={clearFilters} className="px-4 py-2 bg-gray-100 rounded">Clear</button>
-          </div>
-
-          {/* Category manager */}
-          <div className="mt-4 border-t pt-4">
-            <div className="flex items-center gap-2">
-              <input value={newCategory} onChange={(e) => setNewCategory(e.target.value)} placeholder="New category" className="rounded-md border px-3 py-2" />
-              <button onClick={handleAddCategory} className="px-3 py-2 bg-indigo-600 text-white rounded">Add Category</button>
-            </div>
-
-            <div className="mt-3 flex flex-wrap gap-2">
-              {categories.length === 0 ? (
-                <span className="text-sm text-gray-500">No categories yet</span>
-              ) : categories.map((c) => (
-                <span key={c} className="inline-flex items-center gap-2 bg-gray-100 px-2 py-1 rounded">
-                  <span className="text-sm">{c}</span>
-                  <button onClick={() => handleRemoveCategory(c)} className="text-xs text-red-600 px-1">Delete</button>
-                </span>
-              ))}
-            </div>
-          </div>
+      {/* HEADER */}
+      <header className="relative bg-white shadow-sm">
+        <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+          <h1 className="text-3xl font-bold tracking-tight text-gray-900">Tasks</h1>
         </div>
+      </header>
 
-        {/* Cards grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {loading ? (
-            <div className="col-span-full bg-white rounded shadow p-6 text-center">Loading...</div>
-          ) : todos.length === 0 ? (
-            <div className="col-span-full bg-white rounded shadow p-6 text-center">No tasks found</div>
-          ) : (
-            todos.map((t) => (
-              <div key={t.id} className="rounded-lg bg-gray-800 text-white shadow p-4 flex flex-col justify-between">
-                <div>
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <h3 className="text-lg font-semibold">{t.title}</h3>
-                      <p className="text-sm text-gray-300 mt-1 line-clamp-2">{t.description ?? ""}</p>
-                    </div>
-                    <div className="ml-3 flex flex-col items-end">
-                      <span className={`inline-flex items-center px-2 py-0.5 text-xs font-medium rounded ${priorityColor(t.priority)}`}>
-                        {t.priority}
-                      </span>
-                      <div className="mt-2 text-xs text-gray-400">{t.isDone ? "Done" : "Open"}</div>
-                    </div>
-                  </div>
+      {/* MAIN CONTENT */}
+      <main>
+        <div className="max-w-7xl mx-auto px-4 py-6 sm:px-6 lg:px-8">
 
-                  <div className="mt-4 flex items-center justify-between text-sm text-gray-300">
-                    <div>
-                      {t.category && <span className="inline-block bg-white/6 px-2 py-0.5 rounded">{t.category}</span>}
-                    </div>
-                    <div>
-                      {t.dueDate ? <span>Due: {new Date(t.dueDate).toLocaleDateString()}</span> : <span className="text-gray-500">No due</span>}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-4 flex gap-2">
-                  <button onClick={() => showDetails(t.id)} className="flex-1 rounded bg-white/8 px-3 py-2 text-sm text-white hover:bg-white/12">Details</button>
-                  <button onClick={() => handleToggle(t.id, t.isDone)} className="flex-1 rounded bg-indigo-600 px-3 py-2 text-sm text-white hover:bg-indigo-500">{t.isDone ? "Reopen" : "Mark Done"}</button>
-                  <button onClick={() => openEdit(t)} className="flex-1 rounded bg-yellow-500 px-3 py-2 text-sm text-white hover:bg-yellow-400">Edit</button>
-                  <button onClick={() => handleDelete(t.id)} className="flex-1 rounded bg-red-600 px-3 py-2 text-sm text-white hover:bg-red-500">Delete</button>
-                </div>
+          {/* Filters + Category manager */}
+          <div className="bg-white p-4 rounded shadow mb-6">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div>
+                <label className="block text-sm font-medium text-gray-700">Search</label>
+                <input value={search} onChange={(e) => setSearch(e.target.value)} className="mt-1 block w-full rounded-md border px-3 py-2" placeholder="Search by title or description" />
               </div>
-            ))
-          )}
-        </div>
 
-        {/* Pagination */}
-        <div className="mt-6 flex items-center justify-between">
-          <div className="text-sm text-gray-600">Page {page} of {totalPages} — {total} items</div>
-          <div className="flex gap-2">
-            <button disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className="px-3 py-1 rounded bg-white border disabled:opacity-50">Prev</button>
-            <button disabled={page >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))} className="px-3 py-1 rounded bg-white border disabled:opacity-50">Next</button>
+              <div>
+                <label className="block text-sm font-medium text-gray-700">Priority</label>
+                <select value={priority} onChange={(e) => setPriority(e.target.value)} className="mt-1 block w-full rounded-md border px-3 py-2">
+                  <option value="">All</option>
+                  <option value="LOW">Low</option>
+                  <option value="MEDIUM">Medium</option>
+                  <option value="HIGH">High</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700">Category</label>
+                <select value={category} onChange={(e) => setCategory(e.target.value)} className="mt-1 block w-full rounded-md border px-3 py-2">
+                  <option value="">All</option>
+                  {categories.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700">Status</label>
+                <select value={status} onChange={(e) => setStatus(e.target.value as any)} className="mt-1 block w-full rounded-md border px-3 py-2">
+                  <option value="all">All</option>
+                  <option value="active">Active</option>
+                  <option value="completed">Completed</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700">Due After</label>
+                <input type="date" value={dueAfter} onChange={(e) => setDueAfter(e.target.value)} className="mt-1 block w-full rounded-md border px-3 py-2" />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700">Due Before</label>
+                <input type="date" value={dueBefore} onChange={(e) => setDueBefore(e.target.value)} className="mt-1 block w-full rounded-md border px-3 py-2" />
+              </div>
+            </div>
+
+            <div className="mt-4 flex gap-2">
+              <button onClick={applyFilters} className="px-4 py-2 bg-indigo-600 text-white rounded">Apply</button>
+              <button onClick={clearFilters} className="px-4 py-2 bg-gray-100 rounded">Clear</button>
+            </div>
+
+            {/* Category manager */}
+            <div className="mt-4 border-t pt-4">
+              <div className="flex items-center gap-2">
+                <input value={newCategory} onChange={(e) => setNewCategory(e.target.value)} placeholder="New category" className="rounded-md border px-3 py-2" />
+                <button onClick={handleAddCategory} className="px-3 py-2 bg-indigo-600 text-white rounded">Add Category</button>
+              </div>
+
+              <div className="mt-3 flex flex-wrap gap-2">
+                {categories.length === 0 ? (
+                  <span className="text-sm text-gray-500">No categories yet</span>
+                ) : categories.map((c) => (
+                  <span key={c} className="inline-flex items-center gap-2 bg-gray-100 px-2 py-1 rounded">
+                    <span className="text-sm">{c}</span>
+                    <button onClick={() => handleRemoveCategory(c)} className="text-xs text-red-600 px-1">Delete</button>
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Cards grid */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {loading ? (
+              <div className="col-span-full bg-white rounded shadow p-6 text-center">Loading...</div>
+            ) : todos.length === 0 ? (
+              <div className="col-span-full bg-white rounded shadow p-6 text-center">No tasks found</div>
+            ) : (
+              todos.map((t) => (
+                <div key={t.id} className="rounded-lg bg-gray-800 text-white shadow p-4 flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-start justify-between">
+                      <div>
+                        <h3 className="text-lg font-semibold">{t.title}</h3>
+                        <p className="text-sm text-gray-300 mt-1 line-clamp-2">{t.description ?? ""}</p>
+                      </div>
+                      <div className="ml-3 flex flex-col items-end">
+                        <span className={`inline-flex items-center px-2 py-0.5 text-xs font-medium rounded ${priorityColor(t.priority)}`}>
+                          {t.priority}
+                        </span>
+                        <div className="mt-2 text-xs text-gray-400">{t.isDone ? "Done" : "Open"}</div>
+                      </div>
+                    </div>
+
+                    <div className="mt-4 flex items-center justify-between text-sm text-gray-300">
+                      <div>
+                        {t.category && <span className="inline-block bg-white/6 px-2 py-0.5 rounded">{t.category}</span>}
+                      </div>
+                      <div>
+                        {t.dueDate ? <span>Due: {new Date(t.dueDate).toLocaleDateString()}</span> : <span className="text-gray-500">No due</span>}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 flex gap-2">
+                    <button onClick={() => showDetails(t.id)} className="flex-1 rounded bg-white/8 px-3 py-2 text-sm text-white hover:bg-white/12">Details</button>
+                    <button onClick={() => handleToggle(t.id, t.isDone)} className="flex-1 rounded bg-indigo-600 px-3 py-2 text-sm text-white hover:bg-indigo-500">{t.isDone ? "Reopen" : "Mark Done"}</button>
+                    <button onClick={() => openEdit(t)} className="flex-1 rounded bg-yellow-500 px-3 py-2 text-sm text-white hover:bg-yellow-400">Edit</button>
+                    <button onClick={() => handleDelete(t.id)} className="flex-1 rounded bg-red-600 px-3 py-2 text-sm text-white hover:bg-red-500">Delete</button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          {/* Pagination */}
+          <div className="mt-6 flex items-center justify-between">
+            <div className="text-sm text-gray-600">Page {page} of {totalPages} — {total} items</div>
+            <div className="flex gap-2">
+              <button disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className="px-3 py-1 rounded bg-white border disabled:opacity-50">Prev</button>
+              <button disabled={page >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))} className="px-3 py-1 rounded bg-white border disabled:opacity-50">Next</button>
+            </div>
           </div>
         </div>
-      </div>
+      </main>
 
       {/* Edit Modal */}
       {editing && (

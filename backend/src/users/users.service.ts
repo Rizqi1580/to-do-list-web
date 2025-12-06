@@ -23,4 +23,11 @@ export class UsersService {
   async findAll() {
     return this.prisma.user.findMany({ orderBy: { createdAt: 'desc' } });
   }
+
+  async findTodosByUserId(userId: number) {
+    return this.prisma.todo.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' }
+    });
+  }
 }

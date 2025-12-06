@@ -160,7 +160,7 @@ export default function DashboardPage() {
             <div className="rounded-lg bg-white px-4 py-6 shadow">
               <div className="flex items-center">
                 <div className="flex-1">
-                  <p className="text-sm font-medium text-gray-600">Total Todos</p>
+                  <p className="text-sm font-medium text-gray-600">Total</p>
                   <p className="text-2xl font-bold text-gray-900">{stats.total}</p>
                 </div>
                 <div className="flex-shrink-0">

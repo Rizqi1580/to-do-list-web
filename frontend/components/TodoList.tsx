@@ -18,9 +18,16 @@ interface TodoListProps {
   onToggle: (id: number, isDone: boolean) => void;
   onDelete: (id: number) => void;
   onSelect?: (id: number) => void;
+  readOnly?: boolean;
 }
 
-export default function TodoList({ todos, onToggle, onDelete, onSelect }: TodoListProps) {
+export default function TodoList({
+  todos,
+  onToggle,
+  onDelete,
+  onSelect,
+  readOnly = false,
+}: TodoListProps) {
   if (todos.length === 0) {
     return (
       <div className="px-4 py-12 text-center">
@@ -48,57 +55,74 @@ export default function TodoList({ todos, onToggle, onDelete, onSelect }: TodoLi
         <li key={todo.id} className="px-4 py-4 sm:px-6">
           <div className="flex items-start justify-between">
             <div className="flex items-start gap-3 flex-1">
-              {/* Checkbox */}
-              <input
-                type="checkbox"
-                checked={todo.isDone}
-                onChange={() => onToggle(todo.id, todo.isDone)}
-                className="mt-1 h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-600 cursor-pointer"
-              />
+
+              {/* Checkbox — disembunyikan jika readOnly */}
+              {!readOnly && (
+                <input
+                  type="checkbox"
+                  checked={todo.isDone}
+                  onChange={() => onToggle(todo.id, todo.isDone)}
+                  className="mt-1 h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-600 cursor-pointer"
+                />
+              )}
+
               {/* Content */}
               <div className="flex-1">
-                <div className={`font-medium text-gray-900 ${todo.isDone ? 'line-through text-gray-500' : ''}`}>
-                  <button onClick={() => onSelect?.(todo.id)} className="text-left">
+                <div
+                  className={`font-medium text-gray-900 ${
+                    todo.isDone ? 'line-through text-gray-500' : ''
+                  }`}
+                >
+                  <button
+                    onClick={() => onSelect?.(todo.id)}
+                    className="text-left"
+                  >
                     {todo.title}
                   </button>
                 </div>
+
                 {todo.description && (
                   <p className="mt-1 text-sm text-gray-600">{todo.description}</p>
                 )}
+
                 {/* Metadata */}
                 <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-gray-500">
-                  {/* Priority Badge */}
-                  <span className={`inline-block px-2 py-1 rounded ${priorityColors[todo.priority]}`}>
+                  <span
+                    className={`inline-block px-2 py-1 rounded ${priorityColors[todo.priority]}`}
+                  >
                     {priorityLabels[todo.priority]}
                   </span>
 
-                  {/* Category Badge */}
                   {todo.category && (
                     <span className="inline-block px-2 py-1 rounded bg-blue-100 text-blue-800">
                       {todo.category}
                     </span>
                   )}
 
-                  {/* Due Date */}
                   {todo.dueDate && (
                     <span>
-                      Due: {new Date(todo.dueDate).toLocaleDateString()} {new Date(todo.dueDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      Due: {new Date(todo.dueDate).toLocaleDateString()}{' '}
+                      {new Date(todo.dueDate).toLocaleTimeString([], {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
                     </span>
                   )}
 
-                  {/* Created Date */}
                   <span>Created: {new Date(todo.createdAt).toLocaleDateString()}</span>
                 </div>
               </div>
             </div>
 
-            {/* Delete Button */}
-            <button
-              onClick={() => onDelete(todo.id)}
-              className="ml-4 text-red-600 hover:text-red-900 text-sm font-medium"
-            >
-              Delete
-            </button>
+            {/* Delete button — disembunyikan jika readOnly */}
+            {!readOnly && (
+              <button
+                onClick={() => onDelete(todo.id)}
+                className="ml-4 text-red-600 hover:text-red-900 text-sm font-medium"
+              >
+                Delete
+              </button>
+            )}
           </div>
         </li>
       ))}
