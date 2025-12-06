@@ -1,0 +1,383 @@
+'use client';
+import { useEffect, useState } from "react";
+import { useAuth } from "../../../context/AuthContext";
+import { todoApi, Priority, Todo } from "../../../lib/api";
+import Navbar from "../../../components/Navbar";
+import { getCategories, addCategory, removeCategory } from "../../../lib/categories";
+
+export default function TasksPage() {
+  const { token } = useAuth();
+
+  const [search, setSearch] = useState("");
+  const [priority, setPriority] = useState<string>("");
+  const [category, setCategory] = useState("");
+  const [status, setStatus] = useState<"all" | "active" | "completed">("all");
+  const [dueBefore, setDueBefore] = useState("");
+  const [dueAfter, setDueAfter] = useState("");
+
+  const [page, setPage] = useState(1);
+  const [limit] = useState(10);
+  const [total, setTotal] = useState(0);
+  const [todos, setTodos] = useState<Todo[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  const [categories, setCategories] = useState<string[]>([]);
+  const [newCategory, setNewCategory] = useState("");
+
+  useEffect(() => {
+    setCategories(getCategories());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (token) loadResults(page);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, page]);
+
+  async function loadResults(p = 1) {
+    setLoading(true);
+    try {
+      const filters: Record<string, any> = {};
+      if (search) filters.search = search;
+      if (priority) filters.priority = priority;
+      if (category) filters.category = category;
+      if (status) filters.status = status;
+      if (dueBefore) filters.dueBefore = new Date(dueBefore).toISOString();
+      if (dueAfter) filters.dueAfter = new Date(dueAfter).toISOString();
+
+      const res = await todoApi.getAll(p, limit, filters);
+      setTodos(res.data);
+      setTotal(res.meta.total);
+    } catch (err: any) {
+      // Log axios response payload if available to see server error details
+      console.error('Failed to load todos', err?.response?.status, err?.response?.data ?? err?.message ?? err);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function applyFilters() {
+    setPage(1);
+    loadResults(1);
+  }
+
+  function clearFilters() {
+    setSearch("");
+    setPriority("");
+    setCategory("");
+    setStatus("all");
+    setDueBefore("");
+    setDueAfter("");
+    setPage(1);
+    loadResults(1);
+  }
+
+  async function showDetails(id: number) {
+    try {
+      const t = await todoApi.getOne(id);
+      alert(`Title: ${t.title}\nPriority: ${t.priority}\nDue: ${t.dueDate ?? "—"}\n\n${t.description ?? ""}`);
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  async function handleToggle(id: number, isDone: boolean) {
+    try {
+      await todoApi.update(id, { isDone: !isDone });
+      loadResults(page);
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  async function handleDelete(id: number) {
+    if (!confirm("Hapus todo ini?")) return;
+    try {
+      await todoApi.remove(id);
+      loadResults(page);
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  // edit modal state
+  const [editing, setEditing] = useState<Todo | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+  const [editPriority, setEditPriority] = useState<Priority | string>(Priority.MEDIUM);
+  const [editDueDate, setEditDueDate] = useState("");
+  const [editCategory, setEditCategory] = useState("");
+  const [editLoading, setEditLoading] = useState(false);
+
+  function toInputDatetime(iso?: string) {
+    if (!iso) return "";
+    const d = new Date(iso);
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const dd = String(d.getDate()).padStart(2, "0");
+    const hh = String(d.getHours()).padStart(2, "0");
+    const min = String(d.getMinutes()).padStart(2, "0");
+    return `${yyyy}-${mm}-${dd}T${hh}:${min}`;
+  }
+
+  function openEdit(t: Todo) {
+    setEditing(t);
+    setEditTitle(t.title || "");
+    setEditDescription(t.description || "");
+    setEditPriority(t.priority || Priority.MEDIUM);
+    setEditDueDate(toInputDatetime(t.dueDate || undefined));
+    setEditCategory(t.category || "");
+  }
+
+  function closeEdit() {
+    setEditing(null);
+    setEditTitle("");
+    setEditDescription("");
+    setEditPriority(Priority.MEDIUM);
+    setEditDueDate("");
+    setEditCategory("");
+    setEditLoading(false);
+  }
+
+  async function submitEdit() {
+    if (!editing) return;
+    if (!editTitle.trim()) {
+      alert("Title required");
+      return;
+    }
+    setEditLoading(true);
+    try {
+      let dueDateISO: string | undefined = undefined;
+      if (editDueDate) dueDateISO = new Date(editDueDate).toISOString();
+
+      // Only accept existing category (or none)
+      const finalCategory = editCategory || undefined;
+
+      await todoApi.update(editing.id, {
+        title: editTitle.trim(),
+        description: editDescription.trim() || undefined,
+        priority: editPriority,
+        dueDate: dueDateISO,
+        category: finalCategory,
+      });
+
+      closeEdit();
+      loadResults(page);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setEditLoading(false);
+    }
+  }
+
+  function handleAddCategory() {
+    const v = newCategory.trim();
+    if (!v) return;
+    addCategory(v);
+    setCategories(getCategories());
+    setNewCategory("");
+  }
+
+  function handleRemoveCategory(c: string) {
+    if (!confirm(`Hapus kategori "${c}"?`)) return;
+    removeCategory(c);
+    setCategories(getCategories());
+    if (category === c) setCategory("");
+  }
+
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+
+  function priorityColor(p: Priority | string) {
+    if (p === Priority.HIGH) return "bg-red-600";
+    if (p === Priority.MEDIUM) return "bg-yellow-500 text-black";
+    return "bg-gray-500";
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      <Navbar />
+      <div className="max-w-7xl mx-auto p-6">
+        <h1 className="text-2xl font-semibold mb-4">Tasks</h1>
+
+        {/* Filters + Category manager */}
+        <div className="bg-white p-4 rounded shadow mb-6">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div>
+              <label className="block text-sm font-medium text-gray-700">Search</label>
+              <input value={search} onChange={(e) => setSearch(e.target.value)} className="mt-1 block w-full rounded-md border px-3 py-2" placeholder="Search by title or description" />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700">Priority</label>
+              <select value={priority} onChange={(e) => setPriority(e.target.value)} className="mt-1 block w-full rounded-md border px-3 py-2">
+                <option value="">All</option>
+                <option value="LOW">Low</option>
+                <option value="MEDIUM">Medium</option>
+                <option value="HIGH">High</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700">Category</label>
+              <select value={category} onChange={(e) => setCategory(e.target.value)} className="mt-1 block w-full rounded-md border px-3 py-2">
+                <option value="">All</option>
+                {categories.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700">Status</label>
+              <select value={status} onChange={(e) => setStatus(e.target.value as any)} className="mt-1 block w-full rounded-md border px-3 py-2">
+                <option value="all">All</option>
+                <option value="active">Active</option>
+                <option value="completed">Completed</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700">Due After</label>
+              <input type="date" value={dueAfter} onChange={(e) => setDueAfter(e.target.value)} className="mt-1 block w-full rounded-md border px-3 py-2" />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700">Due Before</label>
+              <input type="date" value={dueBefore} onChange={(e) => setDueBefore(e.target.value)} className="mt-1 block w-full rounded-md border px-3 py-2" />
+            </div>
+          </div>
+
+          <div className="mt-4 flex gap-2">
+            <button onClick={applyFilters} className="px-4 py-2 bg-indigo-600 text-white rounded">Apply</button>
+            <button onClick={clearFilters} className="px-4 py-2 bg-gray-100 rounded">Clear</button>
+          </div>
+
+          {/* Category manager */}
+          <div className="mt-4 border-t pt-4">
+            <div className="flex items-center gap-2">
+              <input value={newCategory} onChange={(e) => setNewCategory(e.target.value)} placeholder="New category" className="rounded-md border px-3 py-2" />
+              <button onClick={handleAddCategory} className="px-3 py-2 bg-indigo-600 text-white rounded">Add Category</button>
+            </div>
+
+            <div className="mt-3 flex flex-wrap gap-2">
+              {categories.length === 0 ? (
+                <span className="text-sm text-gray-500">No categories yet</span>
+              ) : categories.map((c) => (
+                <span key={c} className="inline-flex items-center gap-2 bg-gray-100 px-2 py-1 rounded">
+                  <span className="text-sm">{c}</span>
+                  <button onClick={() => handleRemoveCategory(c)} className="text-xs text-red-600 px-1">Delete</button>
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Cards grid */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          {loading ? (
+            <div className="col-span-full bg-white rounded shadow p-6 text-center">Loading...</div>
+          ) : todos.length === 0 ? (
+            <div className="col-span-full bg-white rounded shadow p-6 text-center">No tasks found</div>
+          ) : (
+            todos.map((t) => (
+              <div key={t.id} className="rounded-lg bg-gray-800 text-white shadow p-4 flex flex-col justify-between">
+                <div>
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <h3 className="text-lg font-semibold">{t.title}</h3>
+                      <p className="text-sm text-gray-300 mt-1 line-clamp-2">{t.description ?? ""}</p>
+                    </div>
+                    <div className="ml-3 flex flex-col items-end">
+                      <span className={`inline-flex items-center px-2 py-0.5 text-xs font-medium rounded ${priorityColor(t.priority)}`}>
+                        {t.priority}
+                      </span>
+                      <div className="mt-2 text-xs text-gray-400">{t.isDone ? "Done" : "Open"}</div>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 flex items-center justify-between text-sm text-gray-300">
+                    <div>
+                      {t.category && <span className="inline-block bg-white/6 px-2 py-0.5 rounded">{t.category}</span>}
+                    </div>
+                    <div>
+                      {t.dueDate ? <span>Due: {new Date(t.dueDate).toLocaleDateString()}</span> : <span className="text-gray-500">No due</span>}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-4 flex gap-2">
+                  <button onClick={() => showDetails(t.id)} className="flex-1 rounded bg-white/8 px-3 py-2 text-sm text-white hover:bg-white/12">Details</button>
+                  <button onClick={() => handleToggle(t.id, t.isDone)} className="flex-1 rounded bg-indigo-600 px-3 py-2 text-sm text-white hover:bg-indigo-500">{t.isDone ? "Reopen" : "Mark Done"}</button>
+                  <button onClick={() => openEdit(t)} className="flex-1 rounded bg-yellow-500 px-3 py-2 text-sm text-white hover:bg-yellow-400">Edit</button>
+                  <button onClick={() => handleDelete(t.id)} className="flex-1 rounded bg-red-600 px-3 py-2 text-sm text-white hover:bg-red-500">Delete</button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        {/* Pagination */}
+        <div className="mt-6 flex items-center justify-between">
+          <div className="text-sm text-gray-600">Page {page} of {totalPages} — {total} items</div>
+          <div className="flex gap-2">
+            <button disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className="px-3 py-1 rounded bg-white border disabled:opacity-50">Prev</button>
+            <button disabled={page >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))} className="px-3 py-1 rounded bg-white border disabled:opacity-50">Next</button>
+          </div>
+        </div>
+      </div>
+
+      {/* Edit Modal */}
+      {editing && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-2xl bg-white rounded shadow p-6">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-semibold">Edit Task</h3>
+              <button onClick={closeEdit} className="text-gray-500">Close</button>
+            </div>
+
+            <div className="mt-4 space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700">Title</label>
+                <input value={editTitle} onChange={(e) => setEditTitle(e.target.value)} className="mt-1 block w-full rounded-md border px-3 py-2" />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700">Description</label>
+                <textarea value={editDescription} onChange={(e) => setEditDescription(e.target.value)} rows={3} className="mt-1 block w-full rounded-md border px-3 py-2" />
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700">Priority</label>
+                  <select value={editPriority} onChange={(e) => setEditPriority(e.target.value)} className="mt-1 block w-full rounded-md border px-3 py-2">
+                    <option value={Priority.LOW}>Low</option>
+                    <option value={Priority.MEDIUM}>Medium</option>
+                    <option value={Priority.HIGH}>High</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700">Due Date</label>
+                  <input type="datetime-local" value={editDueDate} onChange={(e) => setEditDueDate(e.target.value)} className="mt-1 block w-full rounded-md border px-3 py-2" />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700">Category</label>
+                  <select value={editCategory} onChange={(e) => setEditCategory(e.target.value)} className="mt-1 block w-full rounded-md border px-3 py-2">
+                    <option value="">None</option>
+                    {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex gap-2 justify-end">
+                <button onClick={closeEdit} className="px-4 py-2 bg-gray-100 rounded">Cancel</button>
+                <button onClick={submitEdit} disabled={editLoading} className="px-4 py-2 bg-indigo-600 text-white rounded">{editLoading ? "Saving..." : "Save"}</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -3,6 +3,15 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CreateTodoDto } from './dto/create-todo.dto';
 import { UpdateTodoDto } from './dto/update-todo.dto';
 
+type Filters = {
+  search?: string;
+  priority?: 'LOW' | 'MEDIUM' | 'HIGH';
+  category?: string;
+  status?: 'all' | 'active' | 'completed';
+  dueBefore?: string; // ISO string
+  dueAfter?: string;  // ISO string
+};
+
 @Injectable()
 export class TodosService {
   constructor(private prisma: PrismaService) {}
@@ -13,33 +22,102 @@ export class TodosService {
   }
 
   // Admin: find all with pagination
-  async findAll(opts?: { page?: number; limit?: number }) {
+  async findAll(opts?: { page?: number; limit?: number; filters?: Filters }) {
     const page = opts?.page && opts.page > 0 ? opts.page : 1;
     const limit = opts?.limit && opts.limit > 0 ? opts.limit : 10;
     const skip = (page - 1) * limit;
+    const filters = opts?.filters;
+
+    const where: any = {};
+
+    if (filters) {
+      const and: any[] = [];
+
+      if (filters.search) {
+        and.push({
+          OR: [
+            { title: { contains: filters.search, mode: 'insensitive' } },
+            { description: { contains: filters.search, mode: 'insensitive' } },
+          ],
+        });
+      }
+
+      if (filters.priority) {
+        and.push({ priority: filters.priority });
+      }
+
+      if (filters.category) {
+        and.push({ category: { equals: filters.category, mode: 'insensitive' } });
+      }
+
+      if (filters.status && filters.status !== 'all') {
+        and.push({ isDone: filters.status === 'completed' });
+      }
+
+      if (filters.dueBefore) {
+        and.push({ dueDate: { lte: new Date(filters.dueBefore) } });
+      }
+
+      if (filters.dueAfter) {
+        and.push({ dueDate: { gte: new Date(filters.dueAfter) } });
+      }
+
+      if (and.length) where.AND = and;
+    }
 
     const [data, total] = await Promise.all([
-      this.prisma.todo.findMany({ skip, take: limit, orderBy: { createdAt: 'desc' } }),
-      this.prisma.todo.count(),
+      this.prisma.todo.findMany({ where, skip, take: limit, orderBy: { createdAt: 'desc' } }),
+      this.prisma.todo.count({ where }),
     ]);
 
     return { data, meta: { total, page, limit } };
   }
 
   // For regular user: find by user with pagination
-  async findAllByUser(userId: number, opts?: { page?: number; limit?: number }) {
+  async findAllByUser(userId: number, opts?: { page?: number; limit?: number; filters?: Filters }) {
     const page = opts?.page && opts.page > 0 ? opts.page : 1;
     const limit = opts?.limit && opts.limit > 0 ? opts.limit : 10;
     const skip = (page - 1) * limit;
+    const filters = opts?.filters;
+
+    const and: any[] = [{ userId }];
+
+    if (filters) {
+      if (filters.search) {
+        and.push({
+          OR: [
+            { title: { contains: filters.search, mode: 'insensitive' } },
+            { description: { contains: filters.search, mode: 'insensitive' } },
+          ],
+        });
+      }
+
+      if (filters.priority) {
+        and.push({ priority: filters.priority });
+      }
+
+      if (filters.category) {
+        and.push({ category: { equals: filters.category, mode: 'insensitive' } });
+      }
+
+      if (filters.status && filters.status !== 'all') {
+        and.push({ isDone: filters.status === 'completed' });
+      }
+
+      if (filters.dueBefore) {
+        and.push({ dueDate: { lte: new Date(filters.dueBefore) } });
+      }
+
+      if (filters.dueAfter) {
+        and.push({ dueDate: { gte: new Date(filters.dueAfter) } });
+      }
+    }
+
+    const where = { AND: and };
 
     const [data, total] = await Promise.all([
-      this.prisma.todo.findMany({
-        where: { userId },
-        skip,
-        take: limit,
-        orderBy: { createdAt: 'desc' },
-      }),
-      this.prisma.todo.count({ where: { userId } }),
+      this.prisma.todo.findMany({ where, skip, take: limit, orderBy: { createdAt: 'desc' } }),
+      this.prisma.todo.count({ where }),
     ]);
 
     return { data, meta: { total, page, limit } };

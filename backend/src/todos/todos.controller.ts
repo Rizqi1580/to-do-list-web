@@ -21,12 +21,19 @@ export class TodosController {
     @User() user: any,
     @Query('page') page?: string,
     @Query('limit') limit?: string,
+    @Query('search') search?: string,
+    @Query('priority') priority?: 'LOW' | 'MEDIUM' | 'HIGH',
+    @Query('category') category?: string,
+    @Query('status') status?: 'all' | 'active' | 'completed',
+    @Query('dueBefore') dueBefore?: string,
+    @Query('dueAfter') dueAfter?: string,
   ) {
     const p = page ? parseInt(page, 10) : 1;
     const l = limit ? parseInt(limit, 10) : 10;
+    const filters = { search, priority, category, status, dueBefore, dueAfter };
 
-    if (user.role === 'ADMIN') return this.todosService.findAll({ page: p, limit: l });
-    return this.todosService.findAllByUser(user.id, { page: p, limit: l });
+    if (user.role === 'ADMIN') return this.todosService.findAll({ page: p, limit: l, filters });
+    return this.todosService.findAllByUser(user.id, { page: p, limit: l, filters });
   }
 
   @Get(':id')

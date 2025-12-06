@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Priority } from '../lib/api';
 
 interface TodoFormProps {
@@ -10,15 +10,23 @@ interface TodoFormProps {
     dueDate?: string;
     category?: string;
   }) => Promise<void>;
+  categories?: string[];
 }
 
-export default function TodoForm({ onSubmit }: TodoFormProps) {
+export default function TodoForm({ onSubmit, categories = [] }: TodoFormProps) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [priority, setPriority] = useState<Priority>(Priority.MEDIUM);
   const [dueDate, setDueDate] = useState('');
-  const [category, setCategory] = useState('');
+  const [categorySelect, setCategorySelect] = useState(''); // selected category or ''
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    // If selected category no longer exists, reset it
+    if (categorySelect && !categories.includes(categorySelect)) {
+      setCategorySelect('');
+    }
+  }, [categories]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -26,11 +34,10 @@ export default function TodoForm({ onSubmit }: TodoFormProps) {
 
     setLoading(true);
     try {
-      // Convert datetime-local to ISO-8601 format
       let dueDateISO: string | undefined = undefined;
       if (dueDate) {
         const date = new Date(dueDate);
-        dueDateISO = date.toISOString(); // Converts to "2025-12-07T06:00:00.000Z"
+        dueDateISO = date.toISOString();
       }
 
       await onSubmit({
@@ -38,14 +45,15 @@ export default function TodoForm({ onSubmit }: TodoFormProps) {
         description: description.trim() || undefined,
         priority,
         dueDate: dueDateISO,
-        category: category.trim() || undefined,
+        category: categorySelect || undefined,
       });
+
       // Reset form
       setTitle('');
       setDescription('');
       setPriority(Priority.MEDIUM);
       setDueDate('');
-      setCategory('');
+      setCategorySelect('');
     } finally {
       setLoading(false);
     }
@@ -122,14 +130,19 @@ export default function TodoForm({ onSubmit }: TodoFormProps) {
           <label htmlFor="category" className="block text-sm font-medium text-gray-900">
             Category
           </label>
-          <input
+          <select
             id="category"
-            type="text"
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
-            placeholder="e.g. Work, Personal"
-            className="mt-1 block w-full rounded-md bg-white px-3 py-2 text-base text-gray-900 outline-1 -outline-offset-1 outline-gray-300 placeholder:text-gray-400 focus:outline-2 focus:-outline-offset-2 focus:outline-indigo-600"
-          />
+            value={categorySelect}
+            onChange={(e) => setCategorySelect(e.target.value)}
+            className="mt-1 block w-full rounded-md bg-white px-3 py-2 text-base text-gray-900 outline-1 -outline-offset-1 outline-gray-300"
+          >
+            <option value="">None</option>
+            {categories.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
 
@@ -140,7 +153,7 @@ export default function TodoForm({ onSubmit }: TodoFormProps) {
           disabled={loading}
           className="w-full rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold text-white shadow-xs hover:bg-indigo-500 disabled:opacity-60 disabled:cursor-not-allowed"
         >
-          {loading ? 'Creating...' : 'Create Task'}
+          {loading ? 'Saving...' : 'Create Task'}
         </button>
       </div>
     </form>
