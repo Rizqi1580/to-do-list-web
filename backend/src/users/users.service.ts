@@ -81,4 +81,33 @@ export class UsersService {
       data: { avatar: filename },
     });
   }
+
+  async searchByName(query: string) {
+    if (!query || query.trim().length === 0) {
+      return [];
+    }
+
+    const users = await this.prisma.user.findMany({
+      where: {
+        name: {
+          contains: query,
+        },
+      },
+      select: {
+        id: true,
+        name: true,
+        avatar: true,
+        createdAt: true,
+      },
+      orderBy: { name: 'asc' },
+      take: 20, // limit ke 20 hasil
+    });
+
+    return users.map((user) => ({
+      ...user,
+      avatarUrl: user.avatar
+        ? `http://localhost:3001/uploads/${user.avatar}`
+        : null,
+    }));
+  }
 }

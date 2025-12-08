@@ -33,16 +33,17 @@ model User {
 }
 
 model Todo {
-  id          Int      @id @default(autoincrement())
-  title       String
-  description String?
-  isDone      Boolean  @default(false)
-  priority    Priority @default(LOW)
-  dueDate     DateTime?
-  category    String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  userId      Int
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  attachments String?
+  id                  Int      @id @default(autoincrement())
+  title               String
+  description         String?
+  isDone              Boolean  @default(false)
+  priority            Priority @default(LOW)
+  dueDate             DateTime?
+  category            String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  emailReminderSent   Boolean  @default(false)
+  userId              Int
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  attachments         String?
 }

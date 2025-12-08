@@ -4,24 +4,15 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '../../../context/AuthContext';
 import { todoApi, Todo } from '../../../lib/api';
 import TodoForm from '../../../components/TodoForm';
-import TodoList from '../../../components/TodoList';
 import Navbar from '../../../components/Navbar';
 import { getCategories, addCategory } from '../../../lib/categories';
 
 export default function DashboardPage() {
   const router = useRouter();
   const { user, logout, token, isLoading } = useAuth();
-  const [todos, setTodos] = useState<Todo[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState<'all' | 'active' | 'completed'>('all');
-
   const [categories, setCategories] = useState<string[]>([]);
   const [showAddCat, setShowAddCat] = useState(false);
   const [newCategory, setNewCategory] = useState('');
-
-  const [page, setPage] = useState(1);
-  const [limit] = useState(10);
-  const [total, setTotal] = useState(0);
 
   const [upcoming, setUpcoming] = useState<Todo[]>([]);
   const [upcomingLoading, setUpcomingLoading] = useState(false);
@@ -29,28 +20,31 @@ export default function DashboardPage() {
   const [selectedTodo, setSelectedTodo] = useState<Todo | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
 
+  const [stats, setStats] = useState({ total: 0, active: 0, completed: 0 });
+
   useEffect(() => {
     if (!token && !isLoading) {
       router.push('/login');
       return;
     }
     if (token) {
-      loadTodos(page);
+      loadStats();
       loadUpcoming();
       setCategories(getCategories());
     }
-  }, [token, page, isLoading, router]);
+  }, [token, isLoading, router]);
 
-  async function loadTodos(p = 1) {
-    setLoading(true);
+  async function loadStats() {
     try {
-      const res = await todoApi.getAll(p, limit);
-      setTodos(res.data);
-      setTotal(res.meta.total);
+      const res = await todoApi.getAll(1, 1000);
+      const items = res.data || [];
+      setStats({
+        total: res.meta.total,
+        active: items.filter((t) => !t.isDone).length,
+        completed: items.filter((t) => t.isDone).length,
+      });
     } catch (err) {
       console.error(err);
-    } finally {
-      setLoading(false);
     }
   }
 
@@ -60,7 +54,7 @@ export default function DashboardPage() {
       const res = await todoApi.getAll(1, 100);
       const items: Todo[] = res.data || [];
       const sortedWithDue = items
-        .filter((t) => t.dueDate)
+        .filter((t) => t.dueDate && !t.isDone)
         .sort((a, b) => new Date(a.dueDate as string).getTime() - new Date(b.dueDate as string).getTime())
         .slice(0, 3);
       setUpcoming(sortedWithDue);
@@ -81,7 +75,7 @@ export default function DashboardPage() {
   }) {
     try {
       await todoApi.create(data);
-      loadTodos(page);
+      loadStats();
       loadUpcoming();
       setCategories(getCategories());
     } catch (err) {
@@ -96,53 +90,6 @@ export default function DashboardPage() {
     setCategories(getCategories());
     setNewCategory('');
     setShowAddCat(false);
-  }
-
-  async function handleToggle(id: number, isDone: boolean) {
-    try {
-      await todoApi.update(id, { isDone: !isDone });
-      setTodos((t) => t.map((x) => (x.id === id ? { ...x, isDone: !isDone } : x)));
-      loadUpcoming();
-    } catch (err) {
-      console.error(err);
-    }
-  }
-
-  async function handleDelete(id: number) {
-    if (!confirm('Hapus todo ini?')) return;
-    try {
-      await todoApi.remove(id);
-      loadTodos(page);
-      loadUpcoming();
-    } catch (err) {
-      console.error(err);
-    }
-  }
-
-  async function showDetails(id: number) {
-    setDetailLoading(true);
-    try {
-      const res = await todoApi.getOne(id);
-      setSelectedTodo(res);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setDetailLoading(false);
-    }
-  }
-
-  async function handleDeleteAttachment(todoId: number, fileUrl: string) {
-    if (!confirm('Delete this file?')) return;
-    try {
-      await todoApi.deleteAttachment(todoId, fileUrl);
-      const updated = await todoApi.getOne(todoId);
-      setSelectedTodo(updated);
-      loadTodos(page);
-      loadUpcoming();
-    } catch (err) {
-      console.error(err);
-      alert('Failed to delete attachment');
-    }
   }
 
   function getFileIcon(url: string) {
@@ -160,16 +107,6 @@ export default function DashboardPage() {
   function getFileName(url: string) {
     return decodeURIComponent(url.split('/').pop() || 'file');
   }
-
-  const filteredUpcoming = upcoming.filter((t) =>
-    filter === 'all' ? true : filter === 'active' ? !t.isDone : t.isDone
-  );
-
-  const stats = {
-    total,
-    active: todos.filter((t) => !t.isDone).length,
-    completed: todos.filter((t) => t.isDone).length,
-  };
 
   return (
     <div className="min-h-full bg-gray-100">
@@ -234,76 +171,86 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          {/* Todo Section */}
-          <div className="rounded-lg bg-white shadow">
-            <div className="px-4 py-6 sm:px-6 flex items-center justify-between">
-              <h2 className="text-lg font-medium text-gray-900 mb-0">Create New Todo</h2>
+          {/* Create Todo Section */}
+          <div className="rounded-lg bg-white shadow mb-8">
+            <div className="px-4 py-6 sm:px-6 flex items-center justify-between border-b">
+              <h2 className="text-lg font-medium text-gray-900">Create New Todo</h2>
               <div className="flex items-center gap-2">
-                <button onClick={() => setShowAddCat(true)} className="px-3 py-2 bg-gray-100 rounded hover:bg-gray-200 transition">
+                <button onClick={() => setShowAddCat(true)} className="px-3 py-2 bg-gray-100 rounded hover:bg-gray-200 transition text-sm font-medium">
                   Add Category
                 </button>
                 <span className="text-sm text-gray-500">{categories.length} categories</span>
               </div>
             </div>
 
-            <div className="px-4 pb-6 sm:px-6">
+            <div className="px-4 pb-6 sm:px-6 pt-6">
               <TodoForm onSubmit={handleCreate} categories={categories} />
             </div>
           </div>
 
-          {/* Filter Tabs */}
-          <div className="mt-6 flex gap-2 border-b border-gray-200">
-            <button
-              onClick={() => setFilter('all')}
-              className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
-                filter === 'all'
-                  ? 'border-indigo-600 text-indigo-600'
-                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-              }`}
-            >
-              All ({stats.total})
-            </button>
-            <button
-              onClick={() => setFilter('active')}
-              className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
-                filter === 'active'
-                  ? 'border-indigo-600 text-indigo-600'
-                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-              }`}
-            >
-              Active ({stats.active})
-            </button>
-            <button
-              onClick={() => setFilter('completed')}
-              className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
-                filter === 'completed'
-                  ? 'border-indigo-600 text-indigo-600'
-                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-              }`}
-            >
-              Completed ({stats.completed})
-            </button>
-          </div>
+          {/* Upcoming Tasks Section */}
+          <div className="rounded-lg bg-white shadow mb-8">
+            <div className="px-4 py-6 sm:px-6 border-b">
+              <h2 className="text-lg font-medium text-gray-900">Upcoming Tasks</h2>
+              <p className="text-sm text-gray-600 mt-1">3 nearest tasks by due date</p>
+            </div>
 
-          {/* Upcoming */}
-          <div className="mt-6 rounded-lg bg-white shadow">
             {upcomingLoading ? (
               <div className="px-4 py-12 text-center">
                 <svg className="mx-auto h-12 w-12 animate-spin text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
                 </svg>
-                <p className="mt-4 text-gray-500">Loading upcoming todos...</p>
+                <p className="mt-4 text-gray-500">Loading upcoming tasks...</p>
               </div>
-            ) : filteredUpcoming.length === 0 ? (
+            ) : upcoming.length === 0 ? (
               <div className="px-4 py-12 text-center">
                 <svg className="mx-auto h-12 w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                 </svg>
-                <p className="mt-4 text-gray-500">No upcoming todos</p>
+                <p className="mt-4 text-gray-500">No upcoming tasks</p>
               </div>
             ) : (
-              <TodoList todos={filteredUpcoming} onToggle={handleToggle} onDelete={handleDelete} onSelect={showDetails} />
+              <div className="divide-y">
+                {upcoming.map((todo) => (
+                  <div key={todo.id} className="px-4 py-4 sm:px-6 hover:bg-gray-50 transition">
+                    <div className="flex items-start justify-between">
+                      <div className="flex-1">
+                        <h3 className="font-medium text-gray-900">{todo.title}</h3>
+                        {todo.description && <p className="text-sm text-gray-600 mt-1">{todo.description}</p>}
+                        <div className="flex items-center gap-2 mt-3 flex-wrap">
+                          <span className={`inline-block px-2 py-1 text-xs font-semibold rounded ${
+                            todo.priority === 'HIGH' ? 'bg-red-100 text-red-800' :
+                            todo.priority === 'MEDIUM' ? 'bg-yellow-100 text-yellow-800' :
+                            'bg-green-100 text-green-800'
+                          }`}>
+                            {todo.priority}
+                          </span>
+                          {todo.category && (
+                            <span className="inline-block px-2 py-1 text-xs bg-blue-100 text-blue-800 rounded">
+                              {todo.category}
+                            </span>
+                          )}
+                          {todo.dueDate && (
+                            <span className="text-xs text-gray-600">
+                              Due: {new Date(todo.dueDate).toLocaleDateString('id-ID')}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
             )}
+
+            <div className="px-4 py-4 sm:px-6 border-t bg-gray-50">
+              <button
+                onClick={() => router.push('/tasks')}
+                className="w-full px-4 py-2 bg-indigo-600 text-white font-medium rounded-lg hover:bg-indigo-700 transition"
+              >
+                View All Tasks
+              </button>
+            </div>
           </div>
         </div>
       </main>

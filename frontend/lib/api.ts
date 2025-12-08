@@ -141,6 +141,14 @@ export const userApi = {
       headers: { 'Content-Type': 'multipart/form-data' },
     }).then((r) => r.data);
   },
+
+  search: (query: string) => {
+    return api.get(`/users/search?q=${encodeURIComponent(query)}`);
+  },
+
+  getUserTodos: (userId: number) => {
+    return api.get(`/users/${userId}/todos`).then((r) => r.data);
+  },
 };
 
 export default api;

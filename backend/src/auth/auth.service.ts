@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable, BadRequestException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import { UsersService } from '../users/users.service';
@@ -9,10 +9,18 @@ export class AuthService {
 
   async register(email: string, password: string) {
     const existing = await this.usersService.findByEmail(email);
-    if (existing) throw new UnauthorizedException('Email already registered');
+    if (existing) throw new BadRequestException('Email already registered');
+    
     const hashed = await bcrypt.hash(password, 10);
     const user = await this.usersService.create(email, hashed);
-    return { id: user.id, email: user.email, role: user.role };
+    
+    const payload = { sub: user.id, email: user.email, role: user.role };
+    const access_token = await this.jwtService.signAsync(payload);
+    
+    return { 
+      access_token,
+      user: { id: user.id, email: user.email, role: user.role }
+    };
   }
 
   async validateUser(email: string, password: string) {

@@ -7,6 +7,8 @@ import { UsersModule } from './users/users.module';
 import { AuthModule } from './auth/auth.module';
 import { ServeStaticModule } from '@nestjs/serve-static';
 import { join } from 'path';
+import { TasksModule } from './tasks/tasks.module';
+import { NotificationsModule } from './notifications/notifications.module';
 
 @Module({
   imports: [
@@ -19,6 +21,8 @@ import { join } from 'path';
     UsersModule,
     AuthModule,
     TodosModule,
+    TasksModule,
+    NotificationsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -10,6 +10,9 @@ import {
   Post,
   UploadedFile,
   BadRequestException,
+  Query,
+  HttpCode,
+  HttpStatus,
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { UsersService } from './users.service';
@@ -42,6 +45,7 @@ export class UsersController {
   }
 
   @Patch('me/password')
+  @HttpCode(HttpStatus.OK)
   async changePassword(
     @Req() req,
     @Body() body: { oldPassword: string; newPassword: string },
@@ -75,5 +79,10 @@ export class UsersController {
 
     await this.usersService.updateAvatar(req.user.id, filename);
     return this.usersService.findById(req.user.id);
+  }
+
+  @Get('search')
+  async searchUsers(@Query('q') query: string, @Req() req) {
+    return this.usersService.searchByName(query);
   }
 }
