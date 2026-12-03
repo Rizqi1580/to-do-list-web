@@ -4,14 +4,21 @@ import { AppModule } from './app.module';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
-  // Enable CORS
+  // Domain frontend yang boleh mengakses API. Isi FRONTEND_URL di Vercel,
+  // bisa lebih dari satu dipisah koma, mis. "https://todo.vercel.app,http://localhost:3000".
+  const allowedOrigins = (process.env.FRONTEND_URL ?? 'http://localhost:3000')
+    .split(',')
+    .map((origin) => origin.trim().replace(/\/$/, ''))
+    .filter(Boolean);
+
   app.enableCors({
-    origin: ['http://localhost:3000'],
+    origin: allowedOrigins,
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
     credentials: true,
   });
 
-  await app.listen(process.env.PORT ?? 3001);
-  console.log(`Server running on http://localhost:${process.env.PORT ?? 3001}`);
+  const port = process.env.PORT ?? 3001;
+  await app.listen(port);
+  console.log(`Server running on port ${port}`);
 }
 bootstrap();

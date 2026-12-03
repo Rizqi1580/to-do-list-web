@@ -19,11 +19,24 @@ import { UpdateTodoDto } from './dto/update-todo.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { User } from '../auth/user.decorator';
 import { FilesInterceptor } from '@nestjs/platform-express';
+import { StorageService } from '../storage/storage.service';
 
 @UseGuards(JwtAuthGuard)
 @Controller('todos')
 export class TodosController {
-  constructor(private readonly todosService: TodosService) {}
+  constructor(
+    private readonly todosService: TodosService,
+    private readonly storage: StorageService,
+  ) {}
+
+  private async uploadAttachments(userId: number, files?: Express.Multer.File[]) {
+    const urls: string[] = [];
+    for (const file of files ?? []) {
+      const filename = `todo_${userId}_${Date.now()}_${file.originalname}`;
+      urls.push(await this.storage.upload('todos', filename, file));
+    }
+    return urls;
+  }
 
   @Post()
   @UseInterceptors(FilesInterceptor('files', 5))
@@ -32,22 +45,7 @@ export class TodosController {
     @User() user: any,
     @UploadedFiles() files: Express.Multer.File[],
   ) {
-    const fs = require('fs');
-    const path = 'uploads/todos';
-
-    if (!fs.existsSync(path)) {
-      fs.mkdirSync(path, { recursive: true });
-    }
-
-    const uploadedFiles: string[] = [];
-    if (files && files.length > 0) {
-      for (const file of files) {
-        const filename = `todo_${user.id}_${Date.now()}_${file.originalname}`;
-        const filepath = `${path}/${filename}`;
-        fs.writeFileSync(filepath, file.buffer);
-        uploadedFiles.push(filename);
-      }
-    }
+    const uploadedFiles = await this.uploadAttachments(user.id, files);
 
     const data: CreateTodoDto & { userId: number } = {
       ...createTodoDto,
@@ -91,29 +89,13 @@ export class TodosController {
     @User() user: any,
     @UploadedFiles() files: Express.Multer.File[],
   ) {
-    const fs = require('fs');
-    const path = 'uploads/todos';
-
-    const uploadedFiles: string[] = [];
-    if (files && files.length > 0) {
-      if (!fs.existsSync(path)) {
-        fs.mkdirSync(path, { recursive: true });
-      }
-
-      for (const file of files) {
-        const filename = `todo_${user.id}_${Date.now()}_${file.originalname}`;
-        const filepath = `${path}/${filename}`;
-        fs.writeFileSync(filepath, file.buffer);
-        uploadedFiles.push(filename);
-      }
-    }
+    const uploadedFiles = await this.uploadAttachments(user.id, files);
 
     const data: UpdateTodoDto = { ...updateTodoDto };
 
     if (uploadedFiles.length > 0) {
       const todo = await this.todosService.findOneForUser(id, user);
-      const existing = todo.attachments ? JSON.parse(todo.attachments as any) : [];
-      data.attachments = JSON.stringify([...existing, ...uploadedFiles]);
+      data.attachments = JSON.stringify([...todo.attachments, ...uploadedFiles]);
     }
 
     return this.todosService.updateForUser(id, data, user);
@@ -130,25 +112,23 @@ export class TodosController {
     @Param('filename') filename: string,
     @User() user: any,
   ) {
-    const fs = require('fs');
     const todo = await this.todosService.findOneForUser(id, user);
+    const attachments: string[] = todo.attachments;
 
-    if (!todo.attachments) {
-      throw new BadRequestException('No attachments found');
+    // Frontend mengirim bagian terakhir dari URL file sebagai "filename".
+    const target = attachments.find((url) => url.split('/').pop() === filename);
+    if (!target) {
+      throw new BadRequestException('Attachment not found');
     }
 
-    const attachments = JSON.parse(todo.attachments as any);
-    const newAttachments = attachments.filter((f: string) => f !== filename);
-
-    const filepath = `uploads/todos/${filename}`;
-    if (fs.existsSync(filepath)) {
-      fs.unlinkSync(filepath);
-    }
+    const newAttachments = attachments.filter((url) => url !== target);
 
     const updateData: UpdateTodoDto = {
       attachments: newAttachments.length > 0 ? JSON.stringify(newAttachments) : null,
     };
 
-    return this.todosService.updateForUser(id, updateData, user);
+    const result = await this.todosService.updateForUser(id, updateData, user);
+    await this.storage.remove(target);
+    return result;
   }
 }

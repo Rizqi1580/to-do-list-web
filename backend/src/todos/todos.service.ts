@@ -6,6 +6,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateTodoDto } from './dto/create-todo.dto';
 import { UpdateTodoDto } from './dto/update-todo.dto';
+import { StorageService } from '../storage/storage.service';
 
 type Filters = {
   search?: string;
@@ -18,17 +19,18 @@ type Filters = {
 
 @Injectable()
 export class TodosService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private storage: StorageService,
+  ) {}
 
-  private formatAttachments(todo: any) {
-    return {
-      ...todo,
-      attachments: todo.attachments
-        ? JSON.parse(todo.attachments).map(
-            (file: string) => `http://localhost:3001/uploads/todos/${file}`,
-          )
-        : [],
-    };
+  private parseAttachments(raw: string | null): string[] {
+    return raw ? JSON.parse(raw) : [];
+  }
+
+  // Lampiran disimpan sebagai JSON array berisi URL lengkap (Vercel Blob).
+  private formatAttachments<T extends { attachments: string | null }>(todo: T) {
+    return { ...todo, attachments: this.parseAttachments(todo.attachments) };
   }
 
   create(data: CreateTodoDto & { userId: number }) {
@@ -50,8 +52,8 @@ export class TodosService {
       if (filters.search) {
         and.push({
           OR: [
-            { title: { contains: filters.search } },
-            { description: { contains: filters.search } },
+            { title: { contains: filters.search, mode: 'insensitive' } },
+            { description: { contains: filters.search, mode: 'insensitive' } },
           ],
         });
       }
@@ -101,8 +103,8 @@ export class TodosService {
       if (filters.search) {
         and.push({
           OR: [
-            { title: { contains: filters.search } },
-            { description: { contains: filters.search } },
+            { title: { contains: filters.search, mode: 'insensitive' } },
+            { description: { contains: filters.search, mode: 'insensitive' } },
           ],
         });
       }
@@ -149,6 +151,9 @@ export class TodosService {
   async findOneForUser(id: number, user: any) {
     const todo = await this.prisma.todo.findUnique({ where: { id } });
     if (!todo) throw new NotFoundException();
+    if (todo.userId !== user.id && user.role !== 'ADMIN') {
+      throw new ForbiddenException("You cannot view another user's todo");
+    }
     return this.formatAttachments(todo);
   }
 
@@ -177,6 +182,10 @@ export class TodosService {
     if (todo.userId !== user.id && user.role !== 'ADMIN') {
       throw new ForbiddenException("You cannot delete another user's todo");
     }
-    return this.prisma.todo.delete({ where: { id } });
+    const deleted = await this.prisma.todo.delete({ where: { id } });
+    for (const url of this.parseAttachments(todo.attachments)) {
+      await this.storage.remove(url);
+    }
+    return deleted;
   }
 }

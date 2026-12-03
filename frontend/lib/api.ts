@@ -44,6 +44,11 @@ export interface Todo {
   userId: number;
 }
 
+export interface PaginatedTodos {
+  data: Todo[];
+  meta: { total: number; page: number; limit: number };
+}
+
 export const authApi = {
   register: (payload: { email: string; password: string }) =>
     api.post('/auth/register', payload).then((r) => r.data),
@@ -110,7 +115,7 @@ export const todoApi = {
 
   getAll: (page = 1, limit = 10, filters?: Record<string, any>) =>
     api
-      .get('/todos', { params: buildParams(page, limit, filters) })
+      .get<PaginatedTodos>('/todos', { params: buildParams(page, limit, filters) })
       .then((r) => r.data),
 
   getOne: (id: number) => api.get(`/todos/${id}`).then((r) => r.data),

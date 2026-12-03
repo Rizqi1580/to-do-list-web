@@ -7,6 +7,12 @@ import * as bcrypt from 'bcryptjs';
 export class UsersService {
   constructor(private prisma: PrismaService) {}
 
+  // Jangan pernah kirim hash password ke client. Kolom avatar sudah berisi URL lengkap.
+  private toPublic<T extends { password?: string; avatar: string | null }>(user: T) {
+    const { password, ...rest } = user;
+    return { ...rest, avatarUrl: user.avatar ?? null };
+  }
+
   async create(
     email: string,
     password: string,
@@ -23,13 +29,8 @@ export class UsersService {
 
   async findById(id: number) {
     const user = await this.prisma.user.findUnique({ where: { id } });
-
-    return {
-      ...user,
-      avatarUrl: user?.avatar
-        ? `http://localhost:3001/uploads/${user.avatar}`
-        : null,
-    };
+    // Dipakai juga oleh JwtStrategy: null => token ditolak (401).
+    return user ? this.toPublic(user) : null;
   }
 
   async findAll() {
@@ -37,27 +38,26 @@ export class UsersService {
       orderBy: { createdAt: 'desc' },
     });
 
-    // Format avatarUrl untuk semua users
-    return users.map((user) => ({
-      ...user,
-      avatarUrl: user.avatar
-        ? `http://localhost:3001/uploads/${user.avatar}`
-        : null,
-    }));
+    return users.map((user) => this.toPublic(user));
   }
 
   async findTodosByUserId(userId: number) {
-    return this.prisma.todo.findMany({
+    const todos = await this.prisma.todo.findMany({
       where: { userId },
       orderBy: { createdAt: 'desc' }
     });
+    return todos.map((todo) => ({
+      ...todo,
+      attachments: todo.attachments ? (JSON.parse(todo.attachments) as string[]) : [],
+    }));
   }
 
   async updateName(id: number, name: string) {
-    return this.prisma.user.update({
+    const user = await this.prisma.user.update({
       where: { id },
       data: { name },
     });
+    return this.toPublic(user);
   }
 
   async changePassword(id: number, oldPass: string, newPass: string) {
@@ -69,16 +69,17 @@ export class UsersService {
 
     const hashed = await bcrypt.hash(newPass, 10);
 
-    return this.prisma.user.update({
+    const updated = await this.prisma.user.update({
       where: { id },
       data: { password: hashed },
     });
+    return this.toPublic(updated);
   }
 
-  async updateAvatar(id: number, filename: string) {
+  async updateAvatar(id: number, avatarUrl: string) {
     return this.prisma.user.update({
       where: { id },
-      data: { avatar: filename },
+      data: { avatar: avatarUrl },
     });
   }
 
@@ -91,6 +92,7 @@ export class UsersService {
       where: {
         name: {
           contains: query,
+          mode: 'insensitive',
         },
       },
       select: {
@@ -103,11 +105,6 @@ export class UsersService {
       take: 20, // limit ke 20 hasil
     });
 
-    return users.map((user) => ({
-      ...user,
-      avatarUrl: user.avatar
-        ? `http://localhost:3001/uploads/${user.avatar}`
-        : null,
-    }));
+    return users.map((user) => this.toPublic(user));
   }
 }

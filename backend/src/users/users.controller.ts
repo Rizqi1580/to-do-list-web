@@ -18,11 +18,15 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { UsersService } from './users.service';
 import { User } from '../auth/user.decorator';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { StorageService } from '../storage/storage.service';
 
 @UseGuards(JwtAuthGuard)
 @Controller('users')
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly storage: StorageService,
+  ) {}
 
   @Get()
   findAllUsers() {
@@ -64,20 +68,12 @@ export class UsersController {
       throw new BadRequestException('No file uploaded');
     }
 
-    const fs = require('fs');
-    const path = `uploads`;
+    const previous = await this.usersService.findById(req.user.id);
+    const ext = file.originalname.split('.').pop() || 'jpg';
+    const url = await this.storage.upload('avatars', `avatar_${req.user.id}.${ext}`, file);
 
-    // buat folder jika belum ada
-    if (!fs.existsSync(path)) {
-      fs.mkdirSync(path, { recursive: true });
-    }
-
-    const filename = `avatar_${req.user.id}_${Date.now()}.jpg`;
-    const filepath = `${path}/${filename}`;
-
-    fs.writeFileSync(filepath, file.buffer);
-
-    await this.usersService.updateAvatar(req.user.id, filename);
+    await this.usersService.updateAvatar(req.user.id, url);
+    await this.storage.remove(previous?.avatar);
     return this.usersService.findById(req.user.id);
   }
 

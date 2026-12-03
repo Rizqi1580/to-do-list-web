@@ -92,6 +92,19 @@ export default function DashboardPage() {
     setShowAddCat(false);
   }
 
+  async function handleDeleteAttachment(todoId: number, fileUrl: string) {
+    if (!confirm('Delete this file?')) return;
+    try {
+      await todoApi.deleteAttachment(todoId, fileUrl);
+      const updated = await todoApi.getOne(todoId);
+      setSelectedTodo(updated);
+      loadUpcoming();
+    } catch (err) {
+      console.error(err);
+      alert('Failed to delete attachment');
+    }
+  }
+
   function getFileIcon(url: string) {
     const ext = url.split('.').pop()?.toLowerCase();
     if (['jpg', 'jpeg', 'png', 'gif', 'svg', 'webp', 'bmp'].includes(ext || '')) {

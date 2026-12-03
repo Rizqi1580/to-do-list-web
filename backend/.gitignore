@@ -57,5 +57,10 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 
 /generated/prisma
 
-backend\prisma\dev.db
-backend\uploads
+# Database SQLite lama & file upload lokal (sekarang pakai Postgres + Vercel Blob)
+prisma/*.db
+prisma/*.db-journal
+uploads/
+
+# Vercel
+.vercel

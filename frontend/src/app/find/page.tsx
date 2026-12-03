@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '../../../context/AuthContext';
-import { userApi, Priority } from '../../../lib/api';
+import { userApi, Todo } from '../../../lib/api';
 import Navbar from '../../../components/Navbar';
 import UserTodoCard from '../../../components/UserTodoCard';
 
@@ -11,17 +11,6 @@ interface UserResult {
   name: string;
   avatar: string | null;
   avatarUrl: string | null;
-  createdAt: string;
-}
-
-interface Todo {
-  id: number;
-  title: string;
-  description: string | null;
-  priority: Priority;
-  dueDate: string | null;
-  category: string | null;
-  isDone: boolean;
   createdAt: string;
 }
 

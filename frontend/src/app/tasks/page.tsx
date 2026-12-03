@@ -94,8 +94,7 @@ export default function TasksPage() {
       await todoApi.deleteAttachment(todoId, fileUrl);
       const updated = await todoApi.getOne(todoId);
       setSelectedTodo(updated);
-      loadTodos(page);
-      loadUpcoming();
+      loadResults(page);
     } catch (err) {
       console.error(err);
       alert('Failed to delete attachment');
@@ -117,10 +116,6 @@ export default function TasksPage() {
   function getFileName(url: string) {
     return decodeURIComponent(url.split('/').pop() || 'file');
   }
-
-  const filteredUpcoming = upcoming.filter((t) =>
-    filter === 'all' ? true : filter === 'active' ? !t.isDone : t.isDone
-  );
 
   const stats = {
     total,

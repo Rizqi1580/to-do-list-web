@@ -1,10 +1,9 @@
 import { Module } from '@nestjs/common';
-import { ScheduleModule } from '@nestjs/schedule';
-import { TaskSchedulerService } from './task-scheduler.service';
+import { CronController } from './cron.controller';
 import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
-  imports: [ScheduleModule.forRoot(), NotificationsModule],
-  providers: [TaskSchedulerService],
+  imports: [NotificationsModule],
+  controllers: [CronController],
 })
 export class TasksModule {}
